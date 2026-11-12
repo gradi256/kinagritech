@@ -10,7 +10,7 @@ const TOKEN_KEY = "roboagri_kin_jwt_token";
 const USER_KEY = "roboagri_kin_user";
 
 const DATA_CONFIG = {
-  API_BASE_URL: "http://127.0.0.1:8080/api",
+  API_BASE_URL: "/api",
   REQUEST_TIMEOUT_MS: 12000
 };
 

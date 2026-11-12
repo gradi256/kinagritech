@@ -10,6 +10,7 @@ use db::DbPool;
 use security::extractor::HasConfig;
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
+use tower_http::services::ServeDir;
 use tower_http::trace::TraceLayer;
 
 #[derive(Clone)]
@@ -29,6 +30,8 @@ impl HasConfig for AppState {
 }
 
 pub fn create_app(pool: DbPool, config: Config) -> axum::Router {
+    // Le frontend natif est servi à la racine ; l'API reste sous `/api` (même origine).
+    let frontend = ServeDir::new(&config.frontend_dir);
     let state = AppState {
         pool,
         config: Arc::new(config),
@@ -40,6 +43,7 @@ pub fn create_app(pool: DbPool, config: Config) -> axum::Router {
         .allow_headers(Any);
 
     routes::create_router(state)
+        .fallback_service(frontend)
         .layer(cors)
         .layer(TraceLayer::new_for_http())
 }

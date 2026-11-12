@@ -8,6 +8,8 @@ pub struct Config {
     pub robot_secret_key: String,
     pub server_host: String,
     pub server_port: u16,
+    /// Dossier des fichiers statiques du frontend, servis à la racine `/`.
+    pub frontend_dir: String,
 }
 
 impl Config {
@@ -29,6 +31,7 @@ impl Config {
             .ok()
             .and_then(|p| p.parse::<u16>().ok())
             .unwrap_or(8080);
+        let frontend_dir = env::var("FRONTEND_DIR").unwrap_or_else(|_| "frontend".to_string());
 
         Self {
             database_url,
@@ -37,6 +40,7 @@ impl Config {
             robot_secret_key,
             server_host,
             server_port,
+            frontend_dir,
         }
     }
 }
