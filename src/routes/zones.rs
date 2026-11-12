@@ -1,11 +1,11 @@
+use crate::AppState;
 use crate::error::AppError;
 use crate::models::agriculture::{CreateZoneDto, UpdateZoneDto, Zone, ZoneDetailDto};
 use crate::security::extractor::AuthenticatedUser;
-use crate::AppState;
 use axum::{
+    Json,
     extract::{Path, Query, State},
     http::StatusCode,
-    Json,
 };
 use serde::Deserialize;
 
@@ -60,13 +60,12 @@ pub async fn create_zone_handler(
     }
 
     // 3. Gestion et intégrité de l'ordre de parcours : Vérification d'unicité au sein de la parcelle
-    let conflit_ordre: Option<(i32,)> = sqlx::query_as(
-        "SELECT id FROM zones WHERE parcelle_id = ? AND ordre_parcours = ?",
-    )
-    .bind(payload.parcelle_id)
-    .bind(payload.ordre_parcours)
-    .fetch_optional(&state.pool)
-    .await?;
+    let conflit_ordre: Option<(i32,)> =
+        sqlx::query_as("SELECT id FROM zones WHERE parcelle_id = ? AND ordre_parcours = ?")
+            .bind(payload.parcelle_id)
+            .bind(payload.ordre_parcours)
+            .fetch_optional(&state.pool)
+            .await?;
 
     if conflit_ordre.is_some() {
         tracing::warn!(
@@ -201,7 +200,9 @@ pub async fn get_zone_handler(
 
     match zone {
         Some(z) => Ok(Json(z)),
-        None => Err(AppError::NotFound(format!("Zone avec l'ID {id} introuvable."))),
+        None => Err(AppError::NotFound(format!(
+            "Zone avec l'ID {id} introuvable."
+        ))),
     }
 }
 
@@ -229,65 +230,71 @@ pub async fn update_zone_handler(
 
     let mut zone = match zone_existante {
         Some(z) => z,
-        None => return Err(AppError::NotFound(format!("Zone avec l'ID {id} introuvable."))),
+        None => {
+            return Err(AppError::NotFound(format!(
+                "Zone avec l'ID {id} introuvable."
+            )));
+        }
     };
 
     // 2. Vérification du rattachement parcelle si modifié
     if let Some(nouveau_pid) = payload.parcelle_id
-        && nouveau_pid != zone.parcelle_id {
-            let parcelle_existe: Option<(i32,)> =
-                sqlx::query_as("SELECT id FROM parcelles WHERE id = ?")
-                    .bind(nouveau_pid)
-                    .fetch_optional(&state.pool)
-                    .await?;
+        && nouveau_pid != zone.parcelle_id
+    {
+        let parcelle_existe: Option<(i32,)> =
+            sqlx::query_as("SELECT id FROM parcelles WHERE id = ?")
+                .bind(nouveau_pid)
+                .fetch_optional(&state.pool)
+                .await?;
 
-            if parcelle_existe.is_none() {
-                return Err(AppError::BadRequest(format!(
-                    "Rattachement impossible : La nouvelle parcelle avec l'ID {} n'existe pas.",
-                    nouveau_pid
-                )));
-            }
-            zone.parcelle_id = nouveau_pid;
+        if parcelle_existe.is_none() {
+            return Err(AppError::BadRequest(format!(
+                "Rattachement impossible : La nouvelle parcelle avec l'ID {} n'existe pas.",
+                nouveau_pid
+            )));
         }
+        zone.parcelle_id = nouveau_pid;
+    }
 
     // 3. Vérification du rattachement culture si modifié
     if let Some(nouvelle_cid) = payload.culture_id
-        && nouvelle_cid != zone.culture_id {
-            let culture_existe: Option<(i32,)> =
-                sqlx::query_as("SELECT id FROM cultures WHERE id = ?")
-                    .bind(nouvelle_cid)
-                    .fetch_optional(&state.pool)
-                    .await?;
-
-            if culture_existe.is_none() {
-                return Err(AppError::BadRequest(format!(
-                    "Rattachement impossible : La nouvelle culture avec l'ID {} n'existe pas.",
-                    nouvelle_cid
-                )));
-            }
-            zone.culture_id = nouvelle_cid;
-        }
-
-    // 4. Vérification et intégrité de l'ordre de parcours
-    if let Some(nouvel_ordre) = payload.ordre_parcours
-        && (nouvel_ordre != zone.ordre_parcours || payload.parcelle_id.is_some()) {
-            let conflit: Option<(i32,)> = sqlx::query_as(
-                "SELECT id FROM zones WHERE parcelle_id = ? AND ordre_parcours = ? AND id != ?",
-            )
-            .bind(zone.parcelle_id)
-            .bind(nouvel_ordre)
-            .bind(id)
+        && nouvelle_cid != zone.culture_id
+    {
+        let culture_existe: Option<(i32,)> = sqlx::query_as("SELECT id FROM cultures WHERE id = ?")
+            .bind(nouvelle_cid)
             .fetch_optional(&state.pool)
             .await?;
 
-            if conflit.is_some() {
-                return Err(AppError::Conflict(format!(
-                    "L'ordre de parcours {} est déjà assigné à une autre zone dans la parcelle {}.",
-                    nouvel_ordre, zone.parcelle_id
-                )));
-            }
-            zone.ordre_parcours = nouvel_ordre;
+        if culture_existe.is_none() {
+            return Err(AppError::BadRequest(format!(
+                "Rattachement impossible : La nouvelle culture avec l'ID {} n'existe pas.",
+                nouvelle_cid
+            )));
         }
+        zone.culture_id = nouvelle_cid;
+    }
+
+    // 4. Vérification et intégrité de l'ordre de parcours
+    if let Some(nouvel_ordre) = payload.ordre_parcours
+        && (nouvel_ordre != zone.ordre_parcours || payload.parcelle_id.is_some())
+    {
+        let conflit: Option<(i32,)> = sqlx::query_as(
+            "SELECT id FROM zones WHERE parcelle_id = ? AND ordre_parcours = ? AND id != ?",
+        )
+        .bind(zone.parcelle_id)
+        .bind(nouvel_ordre)
+        .bind(id)
+        .fetch_optional(&state.pool)
+        .await?;
+
+        if conflit.is_some() {
+            return Err(AppError::Conflict(format!(
+                "L'ordre de parcours {} est déjà assigné à une autre zone dans la parcelle {}.",
+                nouvel_ordre, zone.parcelle_id
+            )));
+        }
+        zone.ordre_parcours = nouvel_ordre;
+    }
 
     if let Some(ref new_nom) = payload.nom {
         zone.nom = new_nom.trim().to_string();

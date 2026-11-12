@@ -1,10 +1,10 @@
 use axum::{
     body::Body,
-    http::{header, Request, StatusCode},
+    http::{Request, StatusCode, header},
 };
 use http_body_util::BodyExt;
 use kin_agri_tech::{config::Config, create_app, db::init_db};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tower::ServiceExt;
 
 const ROBOT_SECRET: &str = "test_esp32_secret_key_collecte_2026";
@@ -52,7 +52,10 @@ async fn setup_test_app() -> (axum::Router, String, i32, i32) {
                 .header(header::AUTHORIZATION, format!("Bearer {token}"))
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
-                    serde_json::to_vec(&json!({ "nom": "Parcelle Maraîchère", "localisation": "Kinshasa Est" })).unwrap(),
+                    serde_json::to_vec(
+                        &json!({ "nom": "Parcelle Maraîchère", "localisation": "Kinshasa Est" }),
+                    )
+                    .unwrap(),
                 ))
                 .unwrap(),
         )
@@ -343,7 +346,12 @@ async fn test_conflit_sur_message_contradictoire() {
     assert_eq!(res_conflict.status(), StatusCode::CONFLICT);
     let bytes = res_conflict.into_body().collect().await.unwrap().to_bytes();
     let body: Value = serde_json::from_slice(&bytes).unwrap();
-    assert!(body["message"].as_str().unwrap().contains("Conflit anti-doublon"));
+    assert!(
+        body["message"]
+            .as_str()
+            .unwrap()
+            .contains("Conflit anti-doublon")
+    );
 }
 
 #[tokio::test]
@@ -403,5 +411,10 @@ async fn test_mesure_invalide_creation_immediate_incident_atomique() {
     let mission_detail: Value = serde_json::from_slice(&bytes_m).unwrap();
     let incidents = mission_detail["incidents"].as_array().unwrap();
     assert!(!incidents.is_empty());
-    assert!(incidents.iter().any(|i| i["type_incident"] == "mesure_hors_domaine" || i["type_incident"] == "capteur_defectueux"));
+    assert!(
+        incidents
+            .iter()
+            .any(|i| i["type_incident"] == "mesure_hors_domaine"
+                || i["type_incident"] == "capteur_defectueux")
+    );
 }

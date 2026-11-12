@@ -1,10 +1,10 @@
 use axum::{
     body::Body,
-    http::{header, Request, StatusCode},
+    http::{Request, StatusCode, header},
 };
 use http_body_util::BodyExt;
 use kin_agri_tech::{config::Config, create_app, db::init_db};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tower::ServiceExt;
 
 async fn setup_test_app() -> (axum::Router, String, String) {
@@ -256,12 +256,19 @@ async fn test_validateurs_rattachement_parcelle_et_culture() {
         .await
         .unwrap();
     assert_eq!(res_fail_parcelle.status(), StatusCode::BAD_REQUEST);
-    let bytes = res_fail_parcelle.into_body().collect().await.unwrap().to_bytes();
-    let body: Value = serde_json::from_slice(&bytes).unwrap();
-    assert!(body["message"]
-        .as_str()
+    let bytes = res_fail_parcelle
+        .into_body()
+        .collect()
+        .await
         .unwrap()
-        .contains("parcelle parente avec l'ID 9999 n'existe pas"));
+        .to_bytes();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    assert!(
+        body["message"]
+            .as_str()
+            .unwrap()
+            .contains("parcelle parente avec l'ID 9999 n'existe pas")
+    );
 
     // 4. Test ÉCHEC : Rattachement à une culture inexistante (ID: 8888)
     let res_fail_culture = app
@@ -286,12 +293,19 @@ async fn test_validateurs_rattachement_parcelle_et_culture() {
         .await
         .unwrap();
     assert_eq!(res_fail_culture.status(), StatusCode::BAD_REQUEST);
-    let bytes = res_fail_culture.into_body().collect().await.unwrap().to_bytes();
-    let body: Value = serde_json::from_slice(&bytes).unwrap();
-    assert!(body["message"]
-        .as_str()
+    let bytes = res_fail_culture
+        .into_body()
+        .collect()
+        .await
         .unwrap()
-        .contains("culture spécifiée avec l'ID 8888 n'existe pas"));
+        .to_bytes();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    assert!(
+        body["message"]
+            .as_str()
+            .unwrap()
+            .contains("culture spécifiée avec l'ID 8888 n'existe pas")
+    );
 
     // 5. Test SUCCÈS : Création d'une zone avec références valides
     let res_success_zone = app
@@ -333,7 +347,8 @@ async fn test_gestion_et_unicite_ordre_de_parcours() {
                 .header(header::AUTHORIZATION, format!("Bearer {admin_token}"))
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
-                    serde_json::to_vec(&json!({ "nom": "Parcelle 1", "localisation": "Loc 1" })).unwrap(),
+                    serde_json::to_vec(&json!({ "nom": "Parcelle 1", "localisation": "Loc 1" }))
+                        .unwrap(),
                 ))
                 .unwrap(),
         )
@@ -352,7 +367,8 @@ async fn test_gestion_et_unicite_ordre_de_parcours() {
                 .header(header::AUTHORIZATION, format!("Bearer {admin_token}"))
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
-                    serde_json::to_vec(&json!({ "nom": "Parcelle 2", "localisation": "Loc 2" })).unwrap(),
+                    serde_json::to_vec(&json!({ "nom": "Parcelle 2", "localisation": "Loc 2" }))
+                        .unwrap(),
                 ))
                 .unwrap(),
         )

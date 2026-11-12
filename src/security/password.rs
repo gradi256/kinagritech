@@ -1,7 +1,7 @@
 use crate::error::AppError;
 use argon2::{
-    password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Argon2,
+    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng},
 };
 
 /// Hache un mot de passe en utilisant l'algorithme robuste Argon2id
@@ -31,7 +31,9 @@ pub fn verify_password(hash: &str, password: &str) -> Result<bool, AppError> {
         Err(argon2::password_hash::Error::Password) => Ok(false),
         Err(e) => {
             tracing::error!("Erreur inattendue lors de la vérification de mot de passe: {e}");
-            Err(AppError::Internal("Erreur de vérification d'authentification.".into()))
+            Err(AppError::Internal(
+                "Erreur de vérification d'authentification.".into(),
+            ))
         }
     }
 }

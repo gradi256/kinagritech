@@ -1,10 +1,10 @@
 use axum::{
     body::Body,
-    http::{header, Request, StatusCode},
+    http::{Request, StatusCode, header},
 };
 use http_body_util::BodyExt;
 use kin_agri_tech::{config::Config, create_app, db::init_db};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tower::ServiceExt;
 
 const ROBOT_SECRET: &str = "secret_robot_rapports_tests_2026";
@@ -300,7 +300,9 @@ async fn test_historique_mesures_pour_graphiques() {
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri(format!("/api/rapports/historique-mesures?zone_id={zone_id}"))
+                .uri(format!(
+                    "/api/rapports/historique-mesures?zone_id={zone_id}"
+                ))
                 .header(header::AUTHORIZATION, format!("Bearer {admin_token}"))
                 .body(Body::empty())
                 .unwrap(),

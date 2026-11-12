@@ -1,11 +1,11 @@
+use crate::AppState;
 use crate::error::AppError;
 use crate::models::agriculture::{CreateParcelleDto, Parcelle, UpdateParcelleDto};
 use crate::security::extractor::AuthenticatedUser;
-use crate::AppState;
 use axum::{
+    Json,
     extract::{Path, State},
     http::StatusCode,
-    Json,
 };
 
 /// Création d'une nouvelle parcelle agricole
@@ -87,7 +87,9 @@ pub async fn get_parcelle_handler(
 
     match parcelle {
         Some(p) => Ok(Json(p)),
-        None => Err(AppError::NotFound(format!("Parcelle avec l'ID {id} introuvable."))),
+        None => Err(AppError::NotFound(format!(
+            "Parcelle avec l'ID {id} introuvable."
+        ))),
     }
 }
 
@@ -114,7 +116,11 @@ pub async fn update_parcelle_handler(
 
     let mut parcelle = match parcelle_existante {
         Some(p) => p,
-        None => return Err(AppError::NotFound(format!("Parcelle avec l'ID {id} introuvable."))),
+        None => {
+            return Err(AppError::NotFound(format!(
+                "Parcelle avec l'ID {id} introuvable."
+            )));
+        }
     };
 
     if let Some(ref new_nom) = payload.nom {
@@ -155,7 +161,9 @@ pub async fn delete_parcelle_handler(
         .await?;
 
     if existe.is_none() {
-        return Err(AppError::NotFound(format!("Parcelle avec l'ID {id} introuvable.")));
+        return Err(AppError::NotFound(format!(
+            "Parcelle avec l'ID {id} introuvable."
+        )));
     }
 
     sqlx::query("DELETE FROM parcelles WHERE id = ?")

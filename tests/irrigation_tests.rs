@@ -1,10 +1,10 @@
 use axum::{
     body::Body,
-    http::{header, Request, StatusCode},
+    http::{Request, StatusCode, header},
 };
 use http_body_util::BodyExt;
 use kin_agri_tech::{config::Config, create_app, db::init_db};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tower::ServiceExt;
 
 const ROBOT_SECRET: &str = "secret_robot_irrigation_tests_2026";
@@ -93,7 +93,10 @@ async fn setup_test_app() -> (axum::Router, String, String, i32, i32) {
                 .header(header::AUTHORIZATION, format!("Bearer {admin_token}"))
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
-                    serde_json::to_vec(&json!({ "nom": "Parcelle Maraîchère Nord", "localisation": "Kinshasa" })).unwrap(),
+                    serde_json::to_vec(
+                        &json!({ "nom": "Parcelle Maraîchère Nord", "localisation": "Kinshasa" }),
+                    )
+                    .unwrap(),
                 ))
                 .unwrap(),
         )

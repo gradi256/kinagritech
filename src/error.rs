@@ -1,7 +1,7 @@
 use axum::{
+    Json,
     http::StatusCode,
     response::{IntoResponse, Response},
-    Json,
 };
 use serde_json::json;
 
@@ -39,11 +39,13 @@ impl From<sqlx::Error> for AppError {
             if msg.contains("UNIQUE constraint failed") {
                 if msg.contains("identifiant_connexion") {
                     return AppError::Conflict(
-                        "L'identifiant de connexion est déjà utilisé par un autre compte.".to_string(),
+                        "L'identifiant de connexion est déjà utilisé par un autre compte."
+                            .to_string(),
                     );
                 } else if msg.contains("ordre_parcours") {
                     return AppError::Conflict(
-                        "Un ordre de parcours identique existe déjà pour cette parcelle.".to_string(),
+                        "Un ordre de parcours identique existe déjà pour cette parcelle."
+                            .to_string(),
                     );
                 } else if msg.contains("cultures.nom") {
                     return AppError::Conflict(

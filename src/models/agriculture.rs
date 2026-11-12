@@ -24,7 +24,9 @@ impl CreateParcelleDto {
     pub fn valider(&self) -> Result<(), AppError> {
         let nom = self.nom.trim();
         if nom.is_empty() {
-            return Err(AppError::BadRequest("Le nom de la parcelle ne peut pas être vide.".into()));
+            return Err(AppError::BadRequest(
+                "Le nom de la parcelle ne peut pas être vide.".into(),
+            ));
         }
         if nom.len() < 2 || nom.len() > 100 {
             return Err(AppError::BadRequest(
@@ -92,7 +94,9 @@ impl CreateCultureDto {
     pub fn valider(&self) -> Result<(), AppError> {
         let nom = self.nom.trim();
         if nom.is_empty() {
-            return Err(AppError::BadRequest("Le nom de la culture ne peut pas être vide.".into()));
+            return Err(AppError::BadRequest(
+                "Le nom de la culture ne peut pas être vide.".into(),
+            ));
         }
         if nom.len() < 2 || nom.len() > 100 {
             return Err(AppError::BadRequest(
@@ -156,7 +160,9 @@ impl CreateZoneDto {
     pub fn valider(&self) -> Result<(), AppError> {
         let nom = self.nom.trim();
         if nom.is_empty() {
-            return Err(AppError::BadRequest("Le nom de la zone ne peut pas être vide.".into()));
+            return Err(AppError::BadRequest(
+                "Le nom de la zone ne peut pas être vide.".into(),
+            ));
         }
         if nom.len() < 2 || nom.len() > 100 {
             return Err(AppError::BadRequest(
@@ -211,25 +217,28 @@ impl UpdateZoneDto {
         }
 
         if let Some(ordre) = self.ordre_parcours
-            && ordre < 1 {
-                return Err(AppError::BadRequest(
-                    "L'ordre de parcours doit être un entier strictement positif (>= 1).".into(),
-                ));
-            }
+            && ordre < 1
+        {
+            return Err(AppError::BadRequest(
+                "L'ordre de parcours doit être un entier strictement positif (>= 1).".into(),
+            ));
+        }
 
         if let Some(pid) = self.parcelle_id
-            && pid <= 0 {
-                return Err(AppError::BadRequest(
-                    "L'identifiant de la parcelle parente doit être supérieur à 0.".into(),
-                ));
-            }
+            && pid <= 0
+        {
+            return Err(AppError::BadRequest(
+                "L'identifiant de la parcelle parente doit être supérieur à 0.".into(),
+            ));
+        }
 
         if let Some(cid) = self.culture_id
-            && cid <= 0 {
-                return Err(AppError::BadRequest(
-                    "L'identifiant de la culture associée doit être supérieur à 0.".into(),
-                ));
-            }
+            && cid <= 0
+        {
+            return Err(AppError::BadRequest(
+                "L'identifiant de la culture associée doit être supérieur à 0.".into(),
+            ));
+        }
 
         Ok(())
     }

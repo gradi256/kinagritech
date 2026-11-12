@@ -1,10 +1,10 @@
 use axum::{
     body::Body,
-    http::{header, Request, StatusCode},
+    http::{Request, StatusCode, header},
 };
 use http_body_util::BodyExt;
 use kin_agri_tech::{config::Config, create_app, db::init_db};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tower::ServiceExt;
 
 async fn setup_test_app() -> (axum::Router, String, Vec<i32>) {
@@ -49,7 +49,10 @@ async fn setup_test_app() -> (axum::Router, String, Vec<i32>) {
                 .header(header::AUTHORIZATION, format!("Bearer {token}"))
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
-                    serde_json::to_vec(&json!({ "nom": "Parcelle Principale", "localisation": "Kinkole" })).unwrap(),
+                    serde_json::to_vec(
+                        &json!({ "nom": "Parcelle Principale", "localisation": "Kinkole" }),
+                    )
+                    .unwrap(),
                 ))
                 .unwrap(),
         )
@@ -137,7 +140,12 @@ async fn test_regle_sq05_minimum_trois_zones() {
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
     let bytes = res.into_body().collect().await.unwrap().to_bytes();
     let body: Value = serde_json::from_slice(&bytes).unwrap();
-    assert!(body["message"].as_str().unwrap().contains("au moins 3 zones"));
+    assert!(
+        body["message"]
+            .as_str()
+            .unwrap()
+            .contains("au moins 3 zones")
+    );
 }
 
 #[tokio::test]
@@ -189,7 +197,12 @@ async fn test_disponibilite_du_robot_et_unicite_mission_active() {
     assert_eq!(res_conflict.status(), StatusCode::CONFLICT);
     let bytes_c = res_conflict.into_body().collect().await.unwrap().to_bytes();
     let body_c: Value = serde_json::from_slice(&bytes_c).unwrap();
-    assert!(body_c["message"].as_str().unwrap().contains("n'est pas disponible"));
+    assert!(
+        body_c["message"]
+            .as_str()
+            .unwrap()
+            .contains("n'est pas disponible")
+    );
 
     // 3. Création d'une mission pour Robot #2 -> SUCCÈS (Robot #2 disponible)
     let payload_robot2 = json!({
@@ -317,7 +330,12 @@ async fn test_incident_de_parcours_obstacle_et_interruption() {
         .await
         .unwrap();
     assert_eq!(res_heartbeat.status(), StatusCode::OK);
-    let bytes_hb = res_heartbeat.into_body().collect().await.unwrap().to_bytes();
+    let bytes_hb = res_heartbeat
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes();
     let hb_body: Value = serde_json::from_slice(&bytes_hb).unwrap();
     assert_eq!(hb_body["etatMission"], "interrompue");
 
@@ -364,7 +382,12 @@ async fn test_incident_de_parcours_obstacle_et_interruption() {
     assert_eq!(res_rejeu.status(), StatusCode::CONFLICT);
     let bytes_rej = res_rejeu.into_body().collect().await.unwrap().to_bytes();
     let rej_body: Value = serde_json::from_slice(&bytes_rej).unwrap();
-    assert!(rej_body["message"].as_str().unwrap().contains("déjà en état 'interrompue'"));
+    assert!(
+        rej_body["message"]
+            .as_str()
+            .unwrap()
+            .contains("déjà en état 'interrompue'")
+    );
 }
 
 #[tokio::test]
@@ -597,7 +620,10 @@ async fn test_heartbeat_met_a_jour_la_telemetrie_du_robot() {
     let bytes_status_2 = res_status_2.into_body().collect().await.unwrap().to_bytes();
     let statut_2: Value = serde_json::from_slice(&bytes_status_2).unwrap();
     assert_eq!(statut_2["niveauBatterie"], 54);
-    assert_eq!(statut_2["dernierePosition"], "Zone 02 · Parcelle Principale");
+    assert_eq!(
+        statut_2["dernierePosition"],
+        "Zone 02 · Parcelle Principale"
+    );
 }
 
 #[tokio::test]

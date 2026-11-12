@@ -1,10 +1,10 @@
 use axum::{
     body::Body,
-    http::{header, Request, StatusCode},
+    http::{Request, StatusCode, header},
 };
 use http_body_util::BodyExt;
 use kin_agri_tech::{config::Config, create_app, db::init_db};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tower::ServiceExt;
 
 async fn setup_test_app() -> (axum::Router, Config) {
@@ -96,10 +96,7 @@ async fn test_login_echec_mauvais_mot_de_passe() {
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
     let body: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(body["statut"], "erreur");
-    assert!(body["message"]
-        .as_str()
-        .unwrap()
-        .contains("incorrect"));
+    assert!(body["message"].as_str().unwrap().contains("incorrect"));
 }
 
 #[tokio::test]
@@ -167,7 +164,12 @@ async fn test_restriction_role_gestionnaire_sur_routes_admin() {
         .await
         .unwrap();
     assert_eq!(res_gest_login.status(), StatusCode::OK);
-    let bytes_gest = res_gest_login.into_body().collect().await.unwrap().to_bytes();
+    let bytes_gest = res_gest_login
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes();
     let gest_body: Value = serde_json::from_slice(&bytes_gest).unwrap();
     let gest_token = gest_body["token"].as_str().unwrap();
     assert_eq!(gest_body["role"], "gestionnaire");

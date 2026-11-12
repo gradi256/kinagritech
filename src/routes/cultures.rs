@@ -1,11 +1,11 @@
+use crate::AppState;
 use crate::error::AppError;
 use crate::models::agriculture::{CreateCultureDto, Culture, UpdateCultureDto};
 use crate::security::extractor::AuthenticatedUser;
-use crate::AppState;
 use axum::{
+    Json,
     extract::{Path, State},
     http::StatusCode,
-    Json,
 };
 
 /// Création d'un nouveau type de culture
@@ -20,10 +20,11 @@ pub async fn create_culture_handler(
     let nom = payload.nom.trim();
 
     // Vérification préalable d'unicité du nom de la culture
-    let existe: Option<(i32,)> = sqlx::query_as("SELECT id FROM cultures WHERE LOWER(nom) = LOWER(?)")
-        .bind(nom)
-        .fetch_optional(&state.pool)
-        .await?;
+    let existe: Option<(i32,)> =
+        sqlx::query_as("SELECT id FROM cultures WHERE LOWER(nom) = LOWER(?)")
+            .bind(nom)
+            .fetch_optional(&state.pool)
+            .await?;
 
     if existe.is_some() {
         return Err(AppError::Conflict(format!(
@@ -96,7 +97,9 @@ pub async fn get_culture_handler(
 
     match culture {
         Some(c) => Ok(Json(c)),
-        None => Err(AppError::NotFound(format!("Culture avec l'ID {id} introuvable."))),
+        None => Err(AppError::NotFound(format!(
+            "Culture avec l'ID {id} introuvable."
+        ))),
     }
 }
 
@@ -123,19 +126,22 @@ pub async fn update_culture_handler(
 
     let mut culture = match culture_existante {
         Some(c) => c,
-        None => return Err(AppError::NotFound(format!("Culture avec l'ID {id} introuvable."))),
+        None => {
+            return Err(AppError::NotFound(format!(
+                "Culture avec l'ID {id} introuvable."
+            )));
+        }
     };
 
     if let Some(ref new_nom) = payload.nom {
         let new_nom_trimmed = new_nom.trim();
         if !new_nom_trimmed.eq_ignore_ascii_case(&culture.nom) {
-            let doublon: Option<(i32,)> = sqlx::query_as(
-                "SELECT id FROM cultures WHERE LOWER(nom) = LOWER(?) AND id != ?",
-            )
-            .bind(new_nom_trimmed)
-            .bind(id)
-            .fetch_optional(&state.pool)
-            .await?;
+            let doublon: Option<(i32,)> =
+                sqlx::query_as("SELECT id FROM cultures WHERE LOWER(nom) = LOWER(?) AND id != ?")
+                    .bind(new_nom_trimmed)
+                    .bind(id)
+                    .fetch_optional(&state.pool)
+                    .await?;
 
             if doublon.is_some() {
                 return Err(AppError::Conflict(format!(
