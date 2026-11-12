@@ -506,3 +506,14 @@ th{background:#09191f!important;color:#91adae!important}td{color:#c5e2db!importa
 .current-user small{font-size:9px;color:var(--muted);letter-spacing:.04em}
 .logout-button{display:flex;align-items:center;gap:5px}
 @media(max-width:600px){.current-user{display:none}}
+
+/* Phase 2 : message d'erreur / session expirée dans la fenêtre de connexion */
+.login-message{margin:12px 0 0;padding:10px 11px;border-left:3px solid #c0533f;background:#fbeeea;color:#8a2f1f;font-size:12px;line-height:1.5}
+.login-message[hidden]{display:none}
+/* Phase 2 : jauge dynamique, sélecteur de zone, saisie de texte */
+.measurement-scale.dynamic-scale{position:relative;display:block;height:100%}
+.measurement-scale.dynamic-scale span{position:absolute;right:0;transform:translateY(-50%);line-height:1}
+.measurement-band[hidden]{display:none}
+.gauge-zone-picker{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:600;min-width:200px}
+.modal textarea{display:block;width:100%;margin-top:6px;padding:9px 10px;border:1px solid #cfd9d2;border-radius:4px;font:inherit;resize:vertical}
+.modal-message{white-space:pre-line}

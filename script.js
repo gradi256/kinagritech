@@ -1,20 +1,30 @@
 "use strict";
 
-/* ROBOAGRI-KIN — Frontend HTML/CSS/JS.
-   Mode connecté : synchronisé avec l'API REST Axum & SQLx (kin_agri_tech).
-   Le robot unique est ROBO-01.
+/* ROBOAGRI-KIN — Frontend HTML/CSS/JS natif.
+   Toutes les données affichées proviennent de l'API REST Axum & SQLx (kin_agri_tech).
+   Contrats : kin_agri_tech/orchestration/contrats-api-phase2.md.
 */
 
-const ROBOT_ID = "ROBO-01";
 const STORAGE_KEY = "roboagri_kin_frontend_v5";
 const TOKEN_KEY = "roboagri_kin_jwt_token";
 const USER_KEY = "roboagri_kin_user";
 
 const DATA_CONFIG = {
-  DATA_MODE: "api", // Mode "api" connecté au backend Axum
   API_BASE_URL: "http://127.0.0.1:8080/api",
   REQUEST_TIMEOUT_MS: 12000
 };
+
+// Dates serveur : "YYYY-MM-DD HH:MM:SS" (UTC, écrit par SQLite) ou RFC 3339.
+function parseServerDate(value) {
+  if (!value) return null;
+  const text = String(value);
+  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text) ? `${text.replace(" ", "T")}Z` : text;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+const formatDateTime = value => parseServerDate(value)?.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) ?? "—";
+const formatDate = value => parseServerDate(value)?.toLocaleDateString("fr-FR") ?? "—";
+const formatIndex = value => (value == null || Number.isNaN(Number(value))) ? "—" : Number(value).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 
 // Gestion de la session et du jeton JWT
 function getAuthToken() {
@@ -25,6 +35,20 @@ function setAuthSession(token, user) {
   localStorage.setItem(TOKEN_KEY, token);
   if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
   sessionStorage.setItem("roboagri_demo_session", "1");
+}
+
+// Identifiant de l'utilisateur connecté, lu dans la revendication `user_id` du jeton émis par le serveur
+// (la réponse de login ne contient pas d'id). Sert uniquement à afficher le bouton « Annuler » à l'auteur ;
+// le serveur reste seul juge (403 sinon).
+function currentUserIdFromToken() {
+  try {
+    const part = getAuthToken().split(".")[1];
+    if (!part) return null;
+    const base64 = part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=");
+    const json = new TextDecoder().decode(Uint8Array.from(atob(base64), char => char.charCodeAt(0)));
+    const id = Number(JSON.parse(json).user_id);
+    return Number.isInteger(id) ? id : null;
+  } catch { return null; }
 }
 
 function clearAuthSession() {
@@ -48,19 +72,25 @@ async function apiRequest(path, options = {}) {
     if (token && !headers["Authorization"]) {
       headers["Authorization"] = `Bearer ${token}`;
     }
+    const { isLogin, ...fetchOptions } = options;
     const response = await fetch(`${DATA_CONFIG.API_BASE_URL.replace(/\/$/, "")}${path}`, {
-      ...options,
+      ...fetchOptions,
       headers,
       signal: controller.signal
     });
     const payload = response.status === 204 ? null : await response.json().catch(() => null);
     if (!response.ok) {
-      if (response.status === 401) {
-        clearAuthSession();
-        $("#loginDialog")?.showModal();
+      // 401 sur le login = identifiants incorrects ; 401 ailleurs = jeton expiré ou invalide.
+      if (response.status === 401 && !isLogin) {
+        handleSessionExpired();
+        const expired = new Error("Session expirée, veuillez vous reconnecter.");
+        expired.status = 401;
+        throw expired;
       }
       const errMsg = payload?.message || payload?.error || `Erreur serveur (${response.status}).`;
-      throw new Error(errMsg);
+      const error = new Error(errMsg);
+      error.status = response.status;
+      throw error;
     }
     return payload?.data ?? payload;
   } finally {
@@ -73,6 +103,7 @@ const dataGateway = {
   login: async (username, password) => {
     return apiRequest("/auth/login", {
       method: "POST",
+      isLogin: true,
       body: JSON.stringify({
         identifiantConnexion: username,
         motDePasse: password
@@ -83,6 +114,10 @@ const dataGateway = {
   listUsers: async () => {
     return apiRequest("/utilisateurs");
   },
+
+  setUserStatus: async (id, actif) => apiRequest(`/utilisateurs/${id}/statut`, {
+    method: "PATCH", body: JSON.stringify({ actif })
+  }),
 
   createUser: async user => {
     return apiRequest("/utilisateurs", {
@@ -98,56 +133,37 @@ const dataGateway = {
 
   // Module 2 : Gestion Agricole (Parcelles, Zones, Cultures)
   listParcels: async () => {
-    const [parcelles, zones] = await Promise.all([
-      apiRequest("/parcelles"),
-      apiRequest("/zones").catch(() => [])
-    ]);
-    return (parcelles || []).map(p => {
-      const pZones = (zones || []).filter(z => z.parcelle_id === p.id || z.parcelleId === p.id);
-      const cropName = pZones.length > 0 ? (pZones[0].culture_nom || pZones[0].cultureNom || "Culture variée") : "Non définie";
-      return {
-        id: p.id,
-        code: `PAR-${String(p.id).padStart(3, "0")}`,
-        name: p.nom,
-        localisation: p.localisation,
-        crop: cropName,
-        zones: pZones.length,
-        status: "Active"
-      };
-    });
+    const parcelles = await apiRequest("/parcelles");
+    return (parcelles || []).map(p => ({
+      id: p.id,
+      code: `PAR-${String(p.id).padStart(3, "0")}`,
+      name: p.nom,
+      localisation: p.localisation
+    }));
+  },
+
+  listCultures: async () => {
+    const cultures = await apiRequest("/cultures");
+    return (cultures || []).map(c => ({ id: c.id, name: c.nom }));
+  },
+
+  // Retourne la culture réelle : existante (même nom, sans tenir compte de la casse) ou créée sur le serveur.
+  resolveCulture: async cropName => {
+    const cultures = await dataGateway.listCultures();
+    const matched = cultures.find(c => c.name.toLocaleLowerCase("fr") === cropName.toLocaleLowerCase("fr"));
+    if (matched) return matched;
+    const created = await apiRequest("/cultures", { method: "POST", body: JSON.stringify({ nom: cropName }) });
+    return { id: created.id, name: created.nom };
   },
 
   createParcel: async parcel => {
-    // 1. Détermination ou création de la culture
-    let cultureId = 1;
-    try {
-      const cultures = await apiRequest("/cultures").catch(() => []);
-      const matched = cultures.find(c => c.nom.toLowerCase() === parcel.crop.toLowerCase());
-      if (matched) {
-        cultureId = matched.id;
-      } else {
-        const createdCulture = await apiRequest("/cultures", {
-          method: "POST",
-          body: JSON.stringify({ nom: parcel.crop, type: "Vivrière" })
-        });
-        cultureId = createdCulture.id;
-      }
-    } catch (e) {
-      console.warn("Utilisation de la culture par défaut", e);
-    }
-
-    // 2. Création de la parcelle
+    const culture = await dataGateway.resolveCulture(parcel.crop);
     const createdParcelle = await apiRequest("/parcelles", {
       method: "POST",
-      body: JSON.stringify({
-        nom: parcel.name,
-        localisation: "Kinshasa Sud"
-      })
+      body: JSON.stringify({ nom: parcel.name, localisation: parcel.localisation })
     });
-
-    // 3. Création des zones rattachées
-    const numZones = Number(parcel.zones) || 1;
-    for (let i = 1; i <= numZones; i++) {
+    const failures = [];
+    for (let i = 1; i <= parcel.zones; i++) {
       try {
         await apiRequest("/zones", {
           method: "POST",
@@ -155,30 +171,18 @@ const dataGateway = {
             nom: `Zone ${String(i).padStart(2, "0")}`,
             ordreParcours: i,
             parcelleId: createdParcelle.id,
-            cultureId: cultureId,
-            localisation: `Parcelle ${createdParcelle.nom}`
+            cultureId: culture.id,
+            localisation: parcel.localisation
           })
         });
       } catch (err) {
-        console.warn(`Création zone ${i} échouée :`, err);
+        failures.push(`Zone ${i} : ${err.message}`);
       }
     }
-
-    return {
-      id: createdParcelle.id,
-      code: `PAR-${String(createdParcelle.id).padStart(3, "0")}`,
-      name: createdParcelle.nom,
-      localisation: createdParcelle.localisation,
-      crop: parcel.crop,
-      zones: numZones,
-      status: "Active"
-    };
+    return { parcelle: createdParcelle, failures };
   },
 
-  deleteParcel: async codeOrId => {
-    const id = typeof codeOrId === "number" ? codeOrId : parseInt(String(codeOrId).replace(/^PAR-/, ""), 10);
-    return apiRequest(`/parcelles/${id}`, { method: "DELETE" });
-  },
+  deleteParcel: async id => apiRequest(`/parcelles/${id}`, { method: "DELETE" }),
 
   listZones: async () => {
     const zones = await apiRequest("/zones");
@@ -186,95 +190,59 @@ const dataGateway = {
       id: z.id,
       code: `ZON-${String(z.id).padStart(3, "0")}`,
       name: z.nom,
-      parcelCode: `PAR-${String(z.parcelleId || z.parcelle_id).padStart(3, "0")}`,
-      parcelleNom: z.parcelleNom || z.parcelle_nom,
-      cultureNom: z.cultureNom || z.culture_nom || "—",
-      status: "Active"
+      parcelId: z.parcelleId,
+      parcelleNom: z.parcelleNom,
+      cultureId: z.cultureId,
+      cultureNom: z.cultureNom,
+      ordreParcours: z.ordreParcours,
+      localisation: z.localisation || ""
     }));
   },
 
-  createZone: async ({ parcelCode, name }) => {
-    const parcelId = parseInt(String(parcelCode).replace(/^PAR-/, ""), 10);
-    const cultures = await apiRequest("/cultures").catch(() => [{ id: 1 }]);
-    const cultureId = cultures[0]?.id || 1;
-    const existingZones = await apiRequest(`/zones?parcelle_id=${parcelId}`).catch(() => []);
-    const nextOrdre = (existingZones.length || 0) + 1;
-
-    const res = await apiRequest("/zones", {
+  createZone: async ({ parcelId, name, cultureId, localisation }) => {
+    const existing = state.zones.filter(z => z.parcelId === parcelId);
+    const nextOrdre = existing.reduce((max, z) => Math.max(max, Number(z.ordreParcours) || 0), 0) + 1;
+    return apiRequest("/zones", {
       method: "POST",
       body: JSON.stringify({
         nom: name,
         ordreParcours: nextOrdre,
         parcelleId: parcelId,
-        cultureId: cultureId,
-        localisation: `Parcelle PAR-${parcelId}`
+        cultureId,
+        localisation: localisation || null
       })
     });
-    return {
-      id: res.id,
-      code: `ZON-${String(res.id).padStart(3, "0")}`,
-      name: res.nom,
-      parcelCode: `PAR-${String(res.parcelle_id || res.parcelleId || parcelId).padStart(3, "0")}`,
-      status: "Active"
-    };
   },
 
   // Module 3 : Missions
   listMissions: async () => {
     const missions = await apiRequest("/missions");
-    return (missions || []).map(m => {
-      const statusMap = {
-        planifiee: "Planifiée",
-        "planifiée": "Planifiée",
-        en_cours: "En cours",
-        terminee: "Terminée",
-        "terminée": "Terminée",
-        interrompue: "Interrompue"
-      };
-      const nbZones = m.totalEtapes || 3;
-      return {
-        id: m.id,
-        reference: `MIS-${String(m.id).padStart(3, "0")}`,
-        parcel: `Mission #${m.id}`,
-        robot: m.robotNom || "ROBO-01",
-        zones: Array.from({ length: Number(nbZones) }, (_, i) => `Zone ${i + 1}`),
-        date: m.dateCreation ? new Date(m.dateCreation).toLocaleDateString("fr-FR") : new Date().toLocaleDateString("fr-FR"),
-        status: statusMap[m.etat] || m.etat
-      };
-    });
+    const statusMap = {
+      planifiee: "Planifiée", "planifiée": "Planifiée", en_cours: "En cours",
+      terminee: "Terminée", "terminée": "Terminée", interrompue: "Interrompue"
+    };
+    return (missions || []).map(m => ({
+      id: m.id,
+      reference: `MIS-${String(m.id).padStart(3, "0")}`,
+      parcel: m.parcelleNom || "Aucune étape",
+      robot: m.robotNom || "—",
+      robotId: m.robotId,
+      responsable: m.utilisateurNom || "—",
+      zones: (m.zones || []).map(z => z.zoneNom),
+      date: formatDate(m.dateCreation),
+      status: statusMap[m.etat] || m.etat
+    }));
   },
 
-  createMission: async ({ parcel, zones }) => {
-    const selectedParcel = state.parcels.find(p => p.name === parcel);
-    const parcelZones = state.zones.filter(z => !selectedParcel || z.parcelCode === selectedParcel.code);
-    
-    let zoneItems = [];
-    zones.forEach((zName, index) => {
-      const match = parcelZones.find(pz => pz.name === zName);
-      if (match && match.id) {
-        zoneItems.push({ zoneId: match.id, ordre: index + 1 });
-      } else {
-        zoneItems.push({ zoneId: index + 1, ordre: index + 1 });
-      }
-    });
-
-    const res = await apiRequest("/missions", {
+  // zoneIds : identifiants numériques réels, dans l'ordre de parcours choisi.
+  createMission: async ({ robotId, zoneIds }) => {
+    return apiRequest("/missions", {
       method: "POST",
       body: JSON.stringify({
-        robotId: 1,
-        zones: zoneItems
+        robotId,
+        zones: zoneIds.map((zoneId, index) => ({ zoneId, ordre: index + 1 }))
       })
     });
-
-    return {
-      id: res.id,
-      reference: `MIS-${String(res.id).padStart(3, "0")}`,
-      parcel: parcel,
-      robot: res.robotNom || "ROBO-01",
-      zones: zones,
-      date: new Date().toLocaleDateString("fr-FR"),
-      status: "Planifiée"
-    };
   },
 
   getMissionDetail: async id => {
@@ -284,34 +252,44 @@ const dataGateway = {
   // Module 4 : Mesures & Incidents
   listMeasurements: async () => {
     const mesures = await apiRequest("/mesures");
-    return (mesures || []).map(m => {
-      const valid = m.statut === "valide";
-      const dt = m.horodatage ? new Date(m.horodatage).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—";
-      return {
-        reference: `MES-${String(m.id).padStart(3, "0")}`,
-        zone: `Zone ${String(m.zone_id).padStart(2, "0")}`,
-        date: dt,
-        index: Math.round(m.indice_relatif),
-        valid: valid,
-        note: valid ? "" : "Mesure invalide (écart de contrôle)"
-      };
-    });
+    return (mesures || []).map(m => ({
+      id: m.id,
+      reference: `MES-${String(m.id).padStart(3, "0")}`,
+      zoneId: m.zone_id,
+      zone: `${m.zoneNom || `Zone #${m.zone_id}`} · ${m.parcelleNom || "Parcelle inconnue"}`,
+      date: formatDateTime(m.horodatage),
+      timestamp: parseServerDate(m.horodatage)?.getTime() ?? 0,
+      index: m.indice_relatif == null ? null : Number(m.indice_relatif),
+      valid: m.statut === "valide"
+    }));
   },
+
+  listRecommendations: async () => apiRequest("/recommandations"),
+
+  decideRecommendation: async (id, decision, commentaire) => apiRequest(`/recommandations/${id}`, {
+    method: "PATCH", body: JSON.stringify(commentaire ? { decision, commentaire } : { decision })
+  }),
 
   listIncidents: async () => {
     const incidents = await apiRequest("/rapports/incidents");
-    return (incidents || []).map(inc => {
-      const dt = inc.horodatage ? new Date(inc.horodatage).toLocaleDateString("fr-FR") : "—";
-      return {
-        reference: `INC-${String(inc.id).padStart(3, "0")}`,
-        robot: inc.robotNom || "ROBO-01",
-        type: inc.typeIncident || "Incident",
-        date: dt,
-        status: "Ouvert",
-        details: inc.description
-      };
-    });
+    return (incidents || []).map(inc => ({
+      id: inc.id,
+      reference: `INC-${String(inc.id).padStart(3, "0")}`,
+      missionId: inc.missionId,
+      robot: inc.robotNom || "—",
+      type: incidentTypeLabel(inc.typeIncident),
+      date: formatDateTime(inc.horodatage),
+      statut: inc.statut,
+      status: inc.statut === "resolu" ? "Résolu" : "Ouvert",
+      details: inc.description || "",
+      resolution: inc.resolution,
+      resoluLe: inc.resoluLe
+    }));
   },
+
+  resolveIncident: async (id, resolution) => apiRequest(`/incidents/${id}/resolution`, {
+    method: "PATCH", body: JSON.stringify({ resolution })
+  }),
 
   // Module 5 : Irrigation & Interventions
   listInterventions: async () => {
@@ -319,48 +297,31 @@ const dataGateway = {
     return (list || []).map(item => ({
       id: item.id,
       reference: `INT-${String(item.id).padStart(3, "0")}`,
-      zone: `${item.zoneNom || ("Zone " + item.zoneId)} · ${item.parcelleNom || "Parcelle"}`,
-      operator: item.utilisateurNom || "Opérateur",
+      zone: `${item.zoneNom || `Zone #${item.zoneId}`} · ${item.parcelleNom || "Parcelle inconnue"}`,
+      operator: item.utilisateurNom || "—",
+      utilisateurId: item.utilisateurId,
+      date: formatDateTime(item.dateHeure),
       duration: `${item.dureeMinutes} min`,
-      volume: "Non renseigné",
-      status: "Enregistrée"
+      statut: item.statut,
+      status: item.statut === "annulee" ? "Annulée" : "Enregistrée",
+      motifAnnulation: item.motifAnnulation
     }));
   },
 
-  createIntervention: async intervention => {
-    let targetZoneId = 1;
-    const parts = intervention.zone.split("·").map(s => s.trim());
-    const zName = parts[0];
-    const match = state.zones.find(z => z.name === zName || `${z.name} · ${z.parcelleNom}` === intervention.zone);
-    if (match && match.id) {
-      targetZoneId = match.id;
-    }
+  cancelIntervention: async (id, motif) => apiRequest(`/arrosages-manuels/${id}/annulation`, {
+    method: "PATCH", body: JSON.stringify({ motif })
+  }),
 
-    const res = await apiRequest("/arrosages-manuels", {
+  createIntervention: async ({ zoneId, durationMinutes }) => {
+    return apiRequest("/arrosages-manuels", {
       method: "POST",
-      body: JSON.stringify({
-        zoneId: targetZoneId,
-        dureeMinutes: intervention.durationMinutes
-      })
+      body: JSON.stringify({ zoneId, dureeMinutes: durationMinutes })
     });
-
-    return {
-      reference: `INT-${String(res.id).padStart(3, "0")}`,
-      zone: intervention.zone,
-      operator: state.user?.nom || "Opérateur",
-      duration: `${res.duree_minutes || intervention.durationMinutes} min`,
-      volumeLitres: null,
-      status: "Enregistrée"
-    };
   },
 
   // Module 6 : Supervision
   getDashboard: async () => {
     return apiRequest("/rapports/synthese");
-  },
-
-  getRobotStatus: async (robotId = 1) => {
-    return apiRequest(`/robot/status?robot_id=${robotId}`);
   },
 
   getMonthlyMissions: async () => {
@@ -378,30 +339,15 @@ const dataGateway = {
       id: c.code,
       dbId: c.id,
       type: c.typeCapteur,
-      robot: ROBOT_ID,
+      robotId: c.robotId,
       status: c.statut,
       lastSignal: c.dernierSignal || "Non disponible"
     }));
   },
 
-  createSensor: async sensor => {
-    const res = await apiRequest("/capteurs", {
-      method: "POST",
-      body: JSON.stringify({
-        hardwareId: sensor.id,
-        type: sensor.type,
-        robotId: 1
-      })
-    });
-    return {
-      id: res.code,
-      dbId: res.id,
-      type: res.typeCapteur,
-      robot: ROBOT_ID,
-      status: res.statut,
-      lastSignal: res.dernierSignal || "Non disponible"
-    };
-  },
+  createSensor: async ({ id, type, robotId }) => apiRequest("/capteurs", {
+    method: "POST", body: JSON.stringify({ hardwareId: id, type, robotId })
+  }),
 
   // Irrigation : seuils par zone (Administrateur)
   getSeuil: async zoneId => {
@@ -432,8 +378,7 @@ const titles = {
   dashboard: "Tableau de bord", parcels: "Parcelles et cultures", missions: "Missions",
   measurements: "Mesures et recommandations", interventions: "Irrigation et interventions", incidents: "Incidents",
   zones: "Zones agricoles", reports: "Rapports et statistiques", calibration: "Étalonnage et seuils",
-  sensors: "Capteurs", robot: "Robots", users: "Utilisateurs", assistant: "Assistant intelligent",
-  settings: "Paramètres"
+  sensors: "Capteurs", robot: "Robots", users: "Utilisateurs", settings: "Paramètres"
 };
 
 const permissions = {
@@ -449,89 +394,31 @@ const permissions = {
   incidents: ["Administrateur", "Gestionnaire"],
   reports: ["Administrateur", "Gestionnaire"],
   calibration: ["Administrateur", "Gestionnaire"],
-  users: ["Administrateur"],
-  assistant: ["Administrateur", "Gestionnaire"]
+  users: ["Administrateur"]
 };
 
-const initialState = {
-  role: "Administrateur",
-  user: { nom: "Administrateur Système", identifiant: "admin" },
-  users: [
-    { identifiant_connexion: "admin", nom: "Administrateur Système", role: "administrateur" }
-  ],
-  parcels: [
-    { code: "PAR-001", name: "Parcelle A", crop: "Maïs", zones: 3, status: "Active" },
-    { code: "PAR-002", name: "Parcelle B", crop: "Manioc", zones: 4, status: "Active" },
-    { code: "PAR-003", name: "Parcelle C", crop: "Haricot", zones: 4, status: "Désactivée" }
-  ],
-  missions: [
-    { reference: "MIS-024", parcel: "Parcelle A", robot: ROBOT_ID, zones: ["Zone 01", "Zone 02", "Zone 03"], date: "03/11/2026", status: "Terminée" },
-    { reference: "MIS-023", parcel: "Parcelle B", robot: ROBOT_ID, zones: ["Zone 01", "Zone 02", "Zone 03", "Zone 04"], date: "02/11/2026", status: "Terminée" },
-    { reference: "MIS-022", parcel: "Parcelle A", robot: ROBOT_ID, zones: ["Zone 01", "Zone 02", "Zone 03"], date: "01/11/2026", status: "Interrompue" }
-  ],
-  interventions: [
-    { reference: "INT-018", zone: "Zone 02 · Parcelle A", operator: "Opérateur 01", duration: "18 min", volume: "Non renseigné", status: "Enregistrée" },
-    { reference: "INT-017", zone: "Zone 01 · Parcelle A", operator: "Opérateur 01", duration: "12 min", volume: "20 L", status: "Enregistrée" }
-  ],
-  zones: [
-    { code: "ZON-001", name: "Zone 01", parcelCode: "PAR-001", status: "Active" },
-    { code: "ZON-002", name: "Zone 02", parcelCode: "PAR-001", status: "Active" },
-    { code: "ZON-003", name: "Zone 03", parcelCode: "PAR-001", status: "Active" },
-    { code: "ZON-004", name: "Zone 01", parcelCode: "PAR-002", status: "Active" },
-    { code: "ZON-005", name: "Zone 02", parcelCode: "PAR-002", status: "Active" },
-    { code: "ZON-006", name: "Zone 03", parcelCode: "PAR-002", status: "Active" },
-    { code: "ZON-007", name: "Zone 04", parcelCode: "PAR-002", status: "Active" },
-    { code: "ZON-008", name: "Zone 01", parcelCode: "PAR-003", status: "Active" },
-    { code: "ZON-009", name: "Zone 02", parcelCode: "PAR-003", status: "Active" },
-    { code: "ZON-010", name: "Zone 03", parcelCode: "PAR-003", status: "Active" },
-    { code: "ZON-011", name: "Zone 04", parcelCode: "PAR-003", status: "Active" }
-  ],
-  measurements: [
-    { reference: "MES-104", zone: "Zone 02 · Parcelle A", date: "03/11/2026 · 09:42", index: 24, valid: true },
-    { reference: "MES-103", zone: "Zone 01 · Parcelle A", date: "03/11/2026 · 08:55", index: 48, valid: true },
-    { reference: "MES-102", zone: "Zone 03 · Parcelle A", date: "02/11/2026 · 15:20", index: 76, valid: true },
-    { reference: "MES-101", zone: "Zone 02 · Parcelle A", date: "02/11/2026 · 11:10", index: null, valid: false, note: "Marqueur non reconnu" }
-  ],
-  incidents: [
-    { reference: "INC-008", type: "Perte de connexion", date: "03/11/2026", status: "Ouvert", details: "Vérifier la cause, puis confirmer la résolution avant toute demande de redémarrage." },
-    { reference: "INC-007", type: "Obstacle détecté", date: "02/11/2026", status: "Résolu", details: "Incident résolu : le robot a été redémarré après vérification." }
-  ],
-  sensors: [
-    { id: "CAP-001", type: "Humidité du sol", robot: ROBOT_ID, status: "À connecter", lastSignal: "Non disponible" },
-    { id: "CAP-002", type: "Distance / obstacle", robot: ROBOT_ID, status: "À connecter", lastSignal: "Non disponible" }
-  ],
-  nextParcel: 4, nextMission: 25, nextIntervention: 19, nextZone: 12, activePage: "dashboard"
-};
+// Aucun jeu de données de démonstration : tout provient du serveur après connexion.
+const emptyCollections = () => ({
+  users: [], parcels: [], zones: [], cultures: [], missions: [], interventions: [],
+  measurements: [], incidents: [], sensors: [], robots: [], recommendations: [], seuils: {}
+});
 
-function loadState() {
+function loadActivePage() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (!saved || typeof saved !== "object") return structuredClone(initialState);
-    return {
-      ...structuredClone(initialState), ...saved,
-      parcels: Array.isArray(saved.parcels) ? saved.parcels : structuredClone(initialState.parcels),
-      missions: Array.isArray(saved.missions) ? saved.missions : structuredClone(initialState.missions),
-      interventions: Array.isArray(saved.interventions) ? saved.interventions : structuredClone(initialState.interventions),
-      zones: Array.isArray(saved.zones) && saved.zones.length ? saved.zones : structuredClone(initialState.zones),
-      sensors: Array.isArray(saved.sensors) && saved.sensors.length ? saved.sensors : structuredClone(initialState.sensors),
-      measurements: Array.isArray(saved.measurements) ? saved.measurements : structuredClone(initialState.measurements),
-      incidents: Array.isArray(saved.incidents) ? saved.incidents : structuredClone(initialState.incidents),
-      users: Array.isArray(saved.users) ? saved.users : structuredClone(initialState.users),
-      nextZone: Number.isInteger(saved.nextZone) && saved.nextZone > 0 ? saved.nextZone : initialState.nextZone
-    };
-  } catch { return structuredClone(initialState); }
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    return typeof saved.activePage === "string" ? saved.activePage : "dashboard";
+  } catch { return "dashboard"; }
 }
 
-const state = loadState();
+const state = { role: null, user: null, ...emptyCollections(), activePage: loadActivePage() };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 let toastTimer;
 
+// Seule la page active est conservée localement (avec le jeton, l'utilisateur et les préférences).
 function persistState() {
-  try {
-    const { role, ...persistentData } = state;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(persistentData));
-  } catch { notify("Stockage local indisponible : les changements ne seront pas conservés après fermeture."); }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ activePage: state.activePage })); }
+  catch { /* stockage indisponible : sans conséquence sur les données serveur */ }
 }
 
 function notify(message) {
@@ -543,12 +430,13 @@ function notify(message) {
   toastTimer = window.setTimeout(() => { toast.hidden = true; }, 3200);
 }
 
-function canAccess(page) { return Boolean(permissions[page]?.includes(state.role)); }
+function canAccess(page) { return page === "dashboard" || Boolean(permissions[page]?.includes(state.role)); }
 
 function showPage(page) {
   if (!titles[page]) return;
   if (!canAccess(page)) return notify("Accès refusé : votre compte ne possède pas les permissions nécessaires pour cette page.");
   state.activePage = page;
+  persistState();
   $$(".page").forEach(section => section.classList.toggle("active", section.id === `page-${page}`));
   $$(".nav-link").forEach(button => {
     const active = button.dataset.page === page;
@@ -565,7 +453,7 @@ function refreshRoleAccess() {
   $$('[data-roles]:not(.nav-link):not(.page)').forEach(control => {
     control.hidden = !control.dataset.roles.split(",").map(role => role.trim()).includes(state.role);
   });
-  if (!canAccess(state.activePage)) showPage("dashboard");
+  if (state.role && !canAccess(state.activePage)) showPage("dashboard");
 }
 
 function renderCurrentUser() {
@@ -575,16 +463,16 @@ function renderCurrentUser() {
   if (!nameEl || !roleEl) return;
   const nom = state.user?.nom || "—";
   nameEl.textContent = nom;
-  roleEl.textContent = state.role === "Administrateur" ? "Administrateur" : "Gestionnaire";
+  roleEl.textContent = state.role || "—";
   if (avatarEl) avatarEl.textContent = nom.trim().charAt(0).toUpperCase() || "U";
 }
 
 function cell(value) { const td = document.createElement("td"); td.textContent = value ?? "—"; return td; }
 
 const STATUS_TONES = {
-  ok: ["active", "actif", "terminée", "enregistrée", "valide", "résolu"],
-  warn: ["planifiée", "planifiée (locale)", "en cours", "à connecter", "ouvert", "interrompue"],
-  bad: ["désactivée", "annulée", "invalide"]
+  ok: ["actif", "terminée", "enregistrée", "valide", "résolu", "validée", "connecté"],
+  warn: ["planifiée", "en cours", "à connecter", "ouvert", "interrompue", "en attente", "hors ligne"],
+  bad: ["désactivé", "annulée", "invalide", "rejetée", "inactif"]
 };
 
 function statusBadge(value) {
@@ -593,13 +481,139 @@ function statusBadge(value) {
   const span = document.createElement("span"); span.className = `status status-${tone}`; span.textContent = value; return span;
 }
 
-const zoneLabel = zone => {
-  const p = state.parcels.find(item => item.code === zone.parcelCode);
-  return `${zone.name} · ${p?.name || zone.parcelleNom || "?"}`;
+const zoneLabel = zone => `${zone.name} · ${zone.parcelleNom || "Parcelle inconnue"}`;
+const zonesOfParcel = parcelId => state.zones
+  .filter(zone => zone.parcelId === parcelId)
+  .sort((a, b) => (a.ordreParcours || 0) - (b.ordreParcours || 0));
+const findZoneById = id => state.zones.find(zone => zone.id === Number(id));
+const DECISION_LABELS = { en_attente: "En attente", validee: "Validée", rejetee: "Rejetée" };
+const incidentTypeLabel = type => {
+  if (!type) return "Incident";
+  const text = String(type).replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 };
+const robotName = id => state.robots.find(robot => robot.id === id)?.nom || (id != null ? `Robot #${id}` : "—");
 
-const activeZonesOf = parcelCode => state.zones.filter(zone => zone.parcelCode === parcelCode && zone.status === "Active");
-const decisionOf = index => index < 30 ? "low" : index > 70 ? "high" : "mid";
+// Lecture d'une mesure selon les seuils réels de sa zone (GET /api/seuils/{zoneId}).
+// "invalid" : mesure invalide, jamais classée ; "unknown" : seuil de la zone indisponible.
+function decisionFor(measure) {
+  if (!measure.valid || measure.index == null) return "invalid";
+  const seuil = state.seuils[measure.zoneId];
+  if (!seuil) return "unknown";
+  if (measure.index < seuil.basse) return "low";
+  if (measure.index > seuil.haute) return "high";
+  return "mid";
+}
+
+async function loadSeuils() {
+  const entries = await Promise.all(state.zones.map(zone => dataGateway.getSeuil(zone.id)
+    .then(seuil => [zone.id, { basse: Number(seuil.valeurBasse), haute: Number(seuil.valeurHaute), defaut: !seuil.id }])
+    .catch(error => { if (error.status !== 401) console.warn(`Seuil indisponible pour la zone ${zone.id}:`, error); return [zone.id, null]; })));
+  state.seuils = Object.fromEntries(entries.filter(([, seuil]) => seuil));
+}
+
+// Fenêtre de saisie de texte (commentaire, motif, résolution) avec confirmation explicite.
+function askText({ title, message, label, required, confirmLabel }) {
+  return new Promise(resolve => {
+    const dialog = $("#textPromptModal"); const form = $("#textPromptForm"); const input = $("#textPromptInput");
+    $("#textPromptTitle").textContent = title;
+    $("#textPromptMessage").textContent = message;
+    $("#textPromptLabel").textContent = label;
+    $("#textPromptConfirm").textContent = confirmLabel || "Confirmer";
+    input.value = ""; input.required = Boolean(required);
+    const cancelButtons = $$("[data-text-cancel]", dialog);
+    const finish = value => {
+      form.removeEventListener("submit", onSubmit);
+      dialog.removeEventListener("cancel", onCancel);
+      cancelButtons.forEach(button => button.removeEventListener("click", onCancel));
+      if (dialog.open) dialog.close();
+      resolve(value);
+    };
+    const onSubmit = event => {
+      event.preventDefault();
+      const value = input.value.trim();
+      if (required && !value) {
+        input.setCustomValidity("Ce champ est obligatoire."); input.reportValidity(); input.setCustomValidity("");
+        return;
+      }
+      finish(value);
+    };
+    const onCancel = event => { event.preventDefault(); finish(null); };
+    form.addEventListener("submit", onSubmit);
+    dialog.addEventListener("cancel", onCancel);
+    cancelButtons.forEach(button => button.addEventListener("click", onCancel));
+    dialog.showModal();
+    input.focus();
+  });
+}
+
+function emptyRow(body, colSpan, message) {
+  const row = document.createElement("tr");
+  const td = cell(message); td.colSpan = colSpan; td.className = "empty-row";
+  row.append(td); body.append(row);
+}
+
+async function reloadInterventions() {
+  try { state.interventions = await dataGateway.listInterventions(); }
+  catch (error) { notify(`Rechargement des interventions impossible : ${error.message}`); }
+  renderInterventions(); updateDashboard();
+}
+
+async function reloadMissions() {
+  try { state.missions = await dataGateway.listMissions(); }
+  catch (error) { notify(`Rechargement des missions impossible : ${error.message}`); }
+  renderMissions(); updateDashboard();
+}
+
+async function reloadIncidents() {
+  try { state.incidents = await dataGateway.listIncidents(); }
+  catch (error) { notify(`Rechargement des incidents impossible : ${error.message}`); }
+  renderIncidents(); updateDashboard();
+}
+
+async function reloadRecommendations() {
+  try { state.recommendations = await dataGateway.listRecommendations() || []; }
+  catch (error) { notify(`Rechargement des recommandations impossible : ${error.message}`); }
+  renderRecommendations(); renderMeasurements();
+}
+
+async function reloadUsers() {
+  try { state.users = await dataGateway.listUsers() || []; }
+  catch (error) { notify(`Rechargement des utilisateurs impossible : ${error.message}`); }
+  renderUsers();
+}
+
+async function reloadSensors() {
+  try { state.sensors = await dataGateway.listSensors(); }
+  catch (error) { notify(`Rechargement des capteurs impossible : ${error.message}`); }
+  renderSensors();
+}
+
+function fillRobotSelect(select) {
+  if (!select) return;
+  const previous = select.value; select.replaceChildren();
+  state.robots.forEach(robot => {
+    const option = document.createElement("option"); option.value = String(robot.id);
+    option.textContent = `${robot.nom}${robot.codeSerie ? ` (${robot.codeSerie})` : ""} — ${robot.statutConnexion || "état inconnu"}`;
+    select.append(option);
+  });
+  if ([...select.options].some(option => option.value === previous)) select.value = previous;
+}
+
+function refreshMissionRobots() { fillRobotSelect($("#missionRobot")); fillRobotSelect($("#sensorRobot")); }
+
+function refreshReferentials() {
+  renderParcels(); renderZones(); refreshMissionParcelOptions(); refreshZoneParcelOptions();
+  refreshInterventionZones(); refreshCultureOptions(); updateDashboard();
+}
+
+async function reloadReferentials() {
+  const [parcels, zones, cultures] = await Promise.all([
+    dataGateway.listParcels(), dataGateway.listZones(), dataGateway.listCultures()
+  ]);
+  state.parcels = parcels; state.zones = zones; state.cultures = cultures;
+  refreshReferentials();
+}
 
 function actionButton(label, className, handler) {
   const button = document.createElement("button"); button.type = "button"; button.className = className || "table-action";
@@ -614,57 +628,39 @@ function openInformation(title, message) {
 
 function renderParcels() {
   const body = $("#parcelRows"); if (!body) return; body.replaceChildren();
+  if (!state.parcels.length) return emptyRow(body, 6, "Aucune parcelle enregistrée sur le serveur.");
   state.parcels.forEach(parcel => {
     const row = document.createElement("tr");
-    const countZones = state.zones.filter(z => z.parcelCode === parcel.code).length;
-    [parcel.code, parcel.name, parcel.crop, String(countZones).padStart(2, "0")].forEach(value => row.append(cell(value)));
-    const status = document.createElement("td"); status.append(statusBadge(parcel.status)); row.append(status);
+    const zones = zonesOfParcel(parcel.id);
+    const crops = [...new Set(zones.map(z => z.cultureNom).filter(Boolean))].join(", ") || "Aucune zone";
+    [parcel.code, parcel.name, parcel.localisation || "—", crops, String(zones.length).padStart(2, "0")].forEach(value => row.append(cell(value)));
     const actions = document.createElement("td");
-    actions.append(actionButton("Consulter", "table-action", () => openInformation("Détail de la parcelle", `${parcel.code} · ${parcel.name} · ${parcel.crop} · ${countZones} zone(s) · ${parcel.status}.`)));
-    actions.append(actionButton(parcel.status === "Active" ? "Désactiver" : "Réactiver", "table-action", () => {
-      parcel.status = parcel.status === "Active" ? "Désactivée" : "Active";
-      persistState(); renderParcels(); renderZones(); refreshMissionParcelOptions(); refreshZoneParcelOptions(); updateDashboard();
-      notify(`La parcelle ${parcel.name} est maintenant ${parcel.status.toLowerCase()}.`);
-    }));
+    actions.append(actionButton("Consulter", "table-action", () => openInformation("Détail de la parcelle",
+      `${parcel.code} · ${parcel.name}\nLocalisation : ${parcel.localisation || "—"}\nCultures : ${crops}\nZones : ${zones.map(z => z.name).join(", ") || "aucune"}`)));
     actions.append(actionButton("Supprimer", "table-action danger-text", async () => {
-      const linkedMissions = state.missions.filter(m => m.parcel === parcel.name);
-      if (linkedMissions.length) {
-        return notify(`Suppression refusée : ${parcel.name} est liée à ${linkedMissions.length} mission(s). Désactivez-la pour la conserver dans l'historique.`);
-      }
-      const linkedZones = state.zones.filter(zone => zone.parcelCode === parcel.code);
-      if (linkedZones.length) return notify(`Suppression refusée : ${parcel.name} possède ${linkedZones.length} zone(s). Désactivez la parcelle pour conserver le référentiel.`);
-      const accepted = window.confirm(`Voulez-vous vraiment supprimer la parcelle « ${parcel.name} » (${parcel.code}) ? Cette action est définitive.`);
+      const zoneWarning = zones.length
+        ? `\n\nLes ${zones.length} zone(s) rattachée(s) (${zones.map(z => z.name).join(", ")}) seront également supprimées.`
+        : "";
+      const accepted = window.confirm(`Voulez-vous vraiment supprimer la parcelle « ${parcel.name} » (${parcel.code}) ? Cette action est définitive.${zoneWarning}`);
       if (!accepted) return;
-      if (DATA_CONFIG.DATA_MODE === "api") {
-        try { await dataGateway.deleteParcel(parcel.code); }
-        catch (error) { return notify(`Suppression impossible : ${error.message}`); }
-      }
-      state.parcels = state.parcels.filter(p => p.code !== parcel.code);
-      persistState(); renderParcels(); renderZones(); refreshMissionParcelOptions(); refreshZoneParcelOptions(); updateDashboard();
+      try { await dataGateway.deleteParcel(parcel.id); }
+      catch (error) { return notify(`Suppression refusée par le serveur : ${error.message}`); }
       notify(`La parcelle ${parcel.name} a été supprimée.`);
+      try { await reloadReferentials(); } catch (error) { notify(`Rechargement impossible : ${error.message}`); }
     }));
     row.append(actions); body.append(row);
   });
-  updateDashboard();
 }
 
 function renderZones() {
   const body = $("#zoneRows"); if (!body) return; body.replaceChildren();
-  if (!state.zones.length) {
-    const row = document.createElement("tr"); const empty = cell("Aucune zone enregistrée. Utilisez « Ajouter une zone » pour commencer.");
-    empty.colSpan = 6; empty.className = "empty-row"; row.append(empty); body.append(row); return;
-  }
+  if (!state.zones.length) return emptyRow(body, 6, "Aucune zone enregistrée. Utilisez « Ajouter une zone » pour commencer.");
   state.zones.forEach(zone => {
-    const parcel = state.parcels.find(item => item.code === zone.parcelCode);
     const row = document.createElement("tr");
-    [zone.code, zone.name, parcel?.name || zone.parcelleNom || "Parcelle", parcel?.crop || zone.cultureNom || "—"].forEach(value => row.append(cell(value)));
-    const status = document.createElement("td"); status.append(statusBadge(zone.status)); row.append(status);
+    [zone.code, zone.name, zone.parcelleNom || "—", zone.cultureNom || "—", String(zone.ordreParcours ?? "—")].forEach(value => row.append(cell(value)));
     const actions = document.createElement("td");
-    actions.append(actionButton("Consulter", "table-action", () => openInformation(`Zone ${zone.code}`, `${zone.name}\nParcelle : ${parcel?.name || zone.parcelleNom || "indisponible"}\nCulture : ${parcel?.crop || zone.cultureNom || "—"}\nStatut : ${zone.status}`)));
-    actions.append(actionButton(zone.status === "Active" ? "Désactiver" : "Réactiver", "table-action", () => {
-      zone.status = zone.status === "Active" ? "Désactivée" : "Active";
-      persistState(); renderZones(); renderParcels(); refreshMissionParcelOptions(); refreshInterventionZones(); notify(`${zone.name} est maintenant ${zone.status.toLowerCase()}.`);
-    }));
+    actions.append(actionButton("Consulter", "table-action", () => openInformation(`Zone ${zone.code}`,
+      `${zone.name}\nParcelle : ${zone.parcelleNom || "—"}\nCulture : ${zone.cultureNom || "—"}\nOrdre de parcours : ${zone.ordreParcours ?? "—"}\nLocalisation : ${zone.localisation || "—"}`)));
     row.append(actions); body.append(row);
   });
 }
@@ -674,68 +670,95 @@ function renderSensors() {
   const connectedCountEl = $("#sensorsConnectedCount");
   const transmissionEl = $("#sensorsTransmission");
   const historyEl = $("#sensorsHistoryNote");
-  const connected = state.sensors.filter(s => (s.status || "").toLowerCase().includes("connect")).length;
-  if (connectedCountEl) connectedCountEl.textContent = `${connected} / ${state.sensors.length}`;
+  const connected = state.sensors.filter(s => String(s.status || "").toLocaleLowerCase("fr") === "connecté").length;
+  if (connectedCountEl) connectedCountEl.textContent = state.sensors.length ? `${connected} / ${state.sensors.length}` : "—";
   if (transmissionEl) transmissionEl.textContent = connected > 0 ? "Active" : "Aucune";
   if (historyEl) historyEl.textContent = state.sensors.length ? "Disponible (inventaire serveur)" : "Aucun capteur enregistré";
 
-  if (!state.sensors.length) {
-    const row = document.createElement("tr"); const empty = cell("Aucun capteur dans l’inventaire. Utilisez « Enregistrer un capteur » pour en ajouter un.");
-    empty.colSpan = 6; empty.className = "empty-row"; row.append(empty); body.append(row); return;
-  }
+  if (!state.sensors.length) return emptyRow(body, 6, "Aucun capteur dans l’inventaire du serveur.");
   state.sensors.forEach(sensor => {
     const row = document.createElement("tr");
-    [sensor.id, sensor.type, sensor.robot || ROBOT_ID, sensor.status, sensor.lastSignal || "Non disponible"].forEach(value => row.append(cell(value)));
+    const robot = robotName(sensor.robotId);
+    [sensor.id, sensor.type, robot, sensor.status, sensor.lastSignal || "Non disponible"].forEach(value => row.append(cell(value)));
     const actions = document.createElement("td");
-    actions.append(actionButton("Consulter", "table-action", () => openInformation(`Capteur ${sensor.id}`, `Type : ${sensor.type}\nRobot : ${sensor.robot || ROBOT_ID}\nÉtat : ${sensor.status}\nDernier signal : ${sensor.lastSignal || "Non disponible"}\n\nCapteur configuré pour le suivi des missions de mesure.`)));
+    actions.append(actionButton("Consulter", "table-action", () => openInformation(`Capteur ${sensor.id}`,
+      `Type : ${sensor.type}\nRobot : ${robot}\nÉtat : ${sensor.status}\nDernier signal : ${sensor.lastSignal || "Non disponible"}`)));
     row.append(actions); body.append(row);
   });
 }
 
 function renderUsers() {
   const body = $("#usersRows"); if (!body) return; body.replaceChildren();
-  const list = state.users && state.users.length ? state.users : [
-    { identifiant_connexion: "admin", nom: "Administrateur Système", role: "administrateur" }
-  ];
-  list.forEach(u => {
+  if (!state.users.length) return emptyRow(body, 5, "Aucun utilisateur chargé depuis le serveur.");
+  state.users.forEach(u => {
     const row = document.createElement("tr");
-    const id = u.identifiantConnexion || u.identifiant_connexion || `USR-${u.id}`;
-    const name = u.nom || "Utilisateur";
-    const roleLabel = (u.role === "administrateur" || u.role === "Administrateur") ? "Administrateur" : (u.role === "gestionnaire" ? "Gestionnaire" : u.role);
-    [id, name, roleLabel].forEach(val => row.append(cell(val)));
-    const stTd = document.createElement("td");
-    stTd.append(statusBadge("Actif"));
-    row.append(stTd);
+    const roleLabel = u.role === "administrateur" ? "Administrateur" : u.role === "gestionnaire" ? "Gestionnaire" : u.role;
+    [u.identifiantConnexion, u.nom, roleLabel].forEach(val => row.append(cell(val)));
+    const statusTd = document.createElement("td"); statusTd.append(statusBadge(u.actif ? "Actif" : "Désactivé")); row.append(statusTd);
+    const actions = document.createElement("td");
+    const nextActif = !u.actif;
+    actions.append(actionButton(u.actif ? "Désactiver" : "Réactiver", u.actif ? "table-action danger-text" : "table-action", async () => {
+      const question = nextActif
+        ? `Réactiver le compte « ${u.identifiantConnexion} » ? L'utilisateur pourra de nouveau se connecter.`
+        : `Désactiver le compte « ${u.identifiantConnexion} » ? L'utilisateur ne pourra plus se connecter et ses sessions ouvertes seront refusées.`;
+      if (!window.confirm(question)) return;
+      try { await dataGateway.setUserStatus(u.id, nextActif); }
+      catch (error) { return notify(`Action refusée par le serveur : ${error.message}`); }
+      notify(`Compte ${u.identifiantConnexion} ${nextActif ? "réactivé" : "désactivé"}.`);
+      await reloadUsers();
+    }));
+    row.append(actions);
     body.append(row);
   });
 }
 
+// La valeur de chaque option est l'identifiant numérique réel de la zone.
 function refreshInterventionZones() {
   const select = $("#interventionZone"); if (!select) return;
-  select.replaceChildren();
-  state.zones.filter(zone => zone.status === "Active").forEach(zone => {
-    const option = document.createElement("option"); option.value = zoneLabel(zone); option.textContent = zoneLabel(zone); select.append(option);
+  const previous = select.value; select.replaceChildren();
+  state.zones.forEach(zone => {
+    const option = document.createElement("option"); option.value = String(zone.id); option.textContent = zoneLabel(zone); select.append(option);
   });
+  if ([...select.options].some(option => option.value === previous)) select.value = previous;
 }
 
 function refreshMissionZones() {
   const box = $("#missionZones"); if (!box) return; box.replaceChildren();
-  const parcel = state.parcels.find(p => p.name === $("#missionParcel").value);
-  if (!parcel) return;
-  activeZonesOf(parcel.code).forEach(zone => {
+  const parcelId = Number($("#missionParcel").value);
+  if (!parcelId) return;
+  zonesOfParcel(parcelId).forEach(zone => {
     const label = document.createElement("label"); label.className = "check-chip";
-    const input = document.createElement("input"); input.type = "checkbox"; input.name = "zones"; input.value = zone.name;
-    label.append(input, document.createTextNode(` ${zone.name}`)); box.append(label);
+    const input = document.createElement("input"); input.type = "checkbox"; input.name = "zones"; input.value = String(zone.id);
+    label.append(input, document.createTextNode(` ${zone.ordreParcours}. ${zone.name}`)); box.append(label);
   });
 }
 
 function refreshZoneParcelOptions() {
   const select = $("#zoneParcelSelect"); if (!select) return;
   const previous = select.value; select.replaceChildren();
-  state.parcels.filter(parcel => parcel.status === "Active").forEach(parcel => {
-    const option = document.createElement("option"); option.value = parcel.code; option.textContent = `${parcel.name} — ${parcel.crop}`; select.append(option);
+  state.parcels.forEach(parcel => {
+    const option = document.createElement("option"); option.value = String(parcel.id);
+    option.textContent = `${parcel.name} — ${parcel.localisation || "localisation non renseignée"}`; select.append(option);
   });
   if ([...select.options].some(option => option.value === previous)) select.value = previous;
+}
+
+function refreshCultureOptions() {
+  const select = $("#zoneCultureSelect");
+  if (select) {
+    const previous = select.value; select.replaceChildren();
+    const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Choisir une culture";
+    select.append(placeholder);
+    state.cultures.forEach(culture => {
+      const option = document.createElement("option"); option.value = String(culture.id); option.textContent = culture.name; select.append(option);
+    });
+    if ([...select.options].some(option => option.value === previous)) select.value = previous;
+  }
+  const datalist = $("#cultureOptions");
+  if (datalist) {
+    datalist.replaceChildren();
+    state.cultures.forEach(culture => { const option = document.createElement("option"); option.value = culture.name; datalist.append(option); });
+  }
 }
 
 const ETAPE_STATUT_LABELS = {
@@ -750,7 +773,7 @@ async function showMissionDetail(mission) {
       .map(e => `  ${e.ordre}. ${e.zoneNom} (${e.parcelleNom} · ${e.cultureNom}) — ${ETAPE_STATUT_LABELS[e.statut] || e.statut}`)
       .join("\n") || "  Aucune étape enregistrée.";
     const incidentsTxt = (detail.incidents || []).length
-      ? detail.incidents.map(i => `  • ${i.type_incident} — ${i.description}`).join("\n")
+      ? detail.incidents.map(i => `  • ${incidentTypeLabel(i.type_incident)} — ${i.description} (${i.statut === "resolu" ? "résolu" : "ouvert"})`).join("\n")
       : "  Aucun incident signalé.";
     openInformation(
       `Mission ${mission.reference}`,
@@ -763,73 +786,91 @@ async function showMissionDetail(mission) {
 
 function renderMissions() {
   const body = $("#missionRows"); if (!body) return; body.replaceChildren();
+  if (!state.missions.length) emptyRow(body, 6, "Aucune mission enregistrée sur le serveur.");
   state.missions.forEach(mission => {
     const row = document.createElement("tr");
-    [mission.reference, mission.robot || ROBOT_ID, `${mission.parcel} · ${mission.zones.length} zones`, mission.date].forEach(value => row.append(cell(value)));
+    const parcours = mission.zones.length ? `${mission.parcel} · ${mission.zones.join(" → ")}` : mission.parcel;
+    [mission.reference, mission.robot, parcours, mission.date].forEach(value => row.append(cell(value)));
     const status = document.createElement("td"); status.append(statusBadge(mission.status)); row.append(status);
     const actions = document.createElement("td");
     actions.append(actionButton("Consulter", "table-action", () => showMissionDetail(mission)));
     row.append(actions); body.append(row);
   });
-  $("#missionCount").textContent = String(state.missions.length).padStart(2, "0");
 }
 
 function renderInterventions() {
   const body = $("#interventionRows"); if (!body) return; body.replaceChildren();
+  if (!state.interventions.length) return emptyRow(body, 7, "Aucune intervention enregistrée sur le serveur.");
+  const myId = currentUserIdFromToken();
   state.interventions.forEach(item => {
     const row = document.createElement("tr");
-    [item.reference, item.zone, item.operator, item.duration, item.volume || "Non renseigné"].forEach(value => row.append(cell(value)));
+    [item.reference, item.zone, item.operator, item.date, item.duration].forEach(value => row.append(cell(value)));
     const status = document.createElement("td"); status.append(statusBadge(item.status)); row.append(status);
     const actions = document.createElement("td");
-    // Pas de bouton « Annuler » : le backend n'a pas d'endpoint de modification/suppression
-    // pour les arrosages manuels (statut toujours « Enregistrée », aucune annulation possible).
-    actions.textContent = "—";
+    actions.append(actionButton("Consulter", "table-action", () => openInformation(`Intervention ${item.reference}`,
+      `Zone : ${item.zone}\nOpérateur : ${item.operator}\nDate : ${item.date}\nDurée : ${item.duration}\nStatut : ${item.status}${item.statut === "annulee" ? `\nMotif d'annulation : ${item.motifAnnulation || "—"}` : ""}`)));
+    const canCancel = item.statut === "enregistree" && (state.role === "Administrateur" || (myId != null && item.utilisateurId === myId));
+    if (canCancel) actions.append(actionButton("Annuler", "table-action danger-text", async () => {
+      const motif = await askText({
+        title: `Annuler l'intervention ${item.reference}`,
+        message: `${item.zone} · ${item.duration} · ${item.date}. L'intervention restera dans l'historique avec le statut « Annulée ».`,
+        label: "Motif d'annulation (obligatoire)", required: true, confirmLabel: "Confirmer l'annulation"
+      });
+      if (motif === null) return;
+      try { await dataGateway.cancelIntervention(item.id, motif); }
+      catch (error) { notify(`Annulation refusée : ${error.message}`); return reloadInterventions(); }
+      notify(`Intervention ${item.reference} annulée.`);
+      await reloadInterventions();
+    }));
     row.append(actions); body.append(row);
   });
 }
 
 function updateDashboard() {
   const pad = n => String(n).padStart(2, "0");
-  $("#parcelCount").textContent = pad(state.parcels.filter(p => p.status === "Active").length);
+  $("#parcelCount").textContent = pad(state.parcels.length);
   $("#missionCount").textContent = pad(state.missions.length);
   $("#measurementCount").textContent = pad(state.measurements.length);
-  $("#incidentCount").textContent = pad(state.incidents.filter(i => i.status === "Ouvert").length);
-  $("#interventionTotal").textContent = String(state.interventions.length);
+  $("#incidentCount").textContent = pad(state.incidents.filter(i => i.statut === "ouvert").length);
+  $("#interventionTotal").textContent = String(state.interventions.filter(i => i.statut !== "annulee").length);
+  const reportRobots = $("#reportRobotCount"); if (reportRobots) reportRobots.textContent = String(state.robots.length);
 }
 
-function renderRobotStrip(telemetrie) {
+// Bandeau du tableau de bord : robot réel (connecté en priorité), d'après GET /api/robots.
+function renderRobotStrip() {
   const label = $("#dashboardModeLabel");
-  if (label) label.textContent = "Connecté à l'API Axum";
-  if (!telemetrie) return;
-  const statusEl = $("#robotStripStatus");
+  if (label) label.textContent = state.role ? "Connecté à l'API Axum" : "Non connecté";
+  const robots = state.robots;
+  const robot = robots.find(r => r.connecte) || robots.find(r => r.actif) || robots[0];
+  const nameEl = $("#robotStripName"); const statusEl = $("#robotStripStatus");
+  const activityEl = $("#robotStripActivity"); const countEl = $("#robotStripCount"); const indicator = $("#robotStripIndicator");
+  if (nameEl) nameEl.textContent = robot ? robot.nom : "—";
   if (statusEl) {
-    statusEl.textContent = telemetrie.statutConnexion || (telemetrie.actif ? "Connecté (Nominal)" : "Inactif");
-    statusEl.className = `status ${telemetrie.actif ? "status-ok" : "status-neutral"}`;
+    statusEl.textContent = robot ? robot.statutConnexion : "Aucun robot";
+    statusEl.className = `status ${robot?.connecte ? "status-ok" : robot?.actif ? "status-warn" : "status-neutral"}`;
   }
-  const activityEl = $("#robotStripActivity");
-  if (activityEl && telemetrie.derniereActivite) {
-    activityEl.textContent = new Date(telemetrie.derniereActivite).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+  if (activityEl) activityEl.textContent = robot ? formatDateTime(robot.derniereActivite) : "—";
+  if (countEl) {
+    const connectes = robots.filter(r => r.connecte).length;
+    countEl.textContent = robots.length ? `${robots.length} robot${robots.length > 1 ? "s" : ""} · ${connectes} connecté${connectes > 1 ? "s" : ""}` : "Aucun robot";
   }
-  const indicator = $("#robotStripIndicator");
-  if (indicator) indicator.classList.toggle("indicator-off", !telemetrie.actif);
+  if (indicator) indicator.classList.toggle("indicator-off", !robot?.connecte);
 }
 
 function renderRobotsPage(robots) {
   const list = $("#robotsList");
   const countTag = $("#robotCountTag");
-  const stripCount = $("#robotStripCount");
   const settingsStatus = $("#settingsRobotsStatus");
   if (!Array.isArray(robots) || !robots.length) {
     if (countTag) countTag.textContent = "Aucun robot enregistré";
-    if (stripCount) stripCount.textContent = "Aucun robot configuré";
     if (settingsStatus) settingsStatus.textContent = "Aucun robot enregistré";
+    if (list) list.replaceChildren();
     return;
   }
   if (countTag) countTag.textContent = `${robots.length} robot${robots.length > 1 ? "s" : ""} enregistré${robots.length > 1 ? "s" : ""}`;
-  if (stripCount) stripCount.textContent = `${robots.length} robot${robots.length > 1 ? "s" : ""} configuré${robots.length > 1 ? "s" : ""}`;
   if (settingsStatus) {
-    const actifs = robots.filter(r => r.actif).length;
-    settingsStatus.textContent = `${robots.length} enregistré${robots.length > 1 ? "s" : ""} · ${actifs} connecté${actifs > 1 ? "s" : ""}`;
+    const connectes = robots.filter(r => r.connecte).length;
+    settingsStatus.textContent = `${robots.length} enregistré${robots.length > 1 ? "s" : ""} · ${connectes} connecté${connectes > 1 ? "s" : ""}`;
   }
   if (!list) return;
   list.replaceChildren();
@@ -848,7 +889,7 @@ function renderRobotsPage(robots) {
   };
 
   robots.forEach(r => {
-    const connexionLabel = r.actif ? "Connectée (API Axum)" : "Non connectée";
+    const connexionLabel = r.statutConnexion || (r.connecte ? "Connecté" : "Hors ligne");
     const emblem = (r.nom || "R").replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "R";
 
     const profile = document.createElement("article");
@@ -861,8 +902,8 @@ function renderRobotsPage(robots) {
     const desc = document.createElement("p"); desc.className = "panel-description"; desc.textContent = `Code série : ${r.codeSerie}`;
     headInfo.append(kicker, h2, desc);
     const statusBadgeEl = document.createElement("span");
-    statusBadgeEl.className = `status ${r.actif ? "status-ok" : "status-neutral"}`;
-    statusBadgeEl.textContent = r.statutConnexion;
+    statusBadgeEl.className = `status ${r.connecte ? "status-ok" : r.actif ? "status-warn" : "status-bad"}`;
+    statusBadgeEl.textContent = connexionLabel;
     head.append(emblemEl, headInfo, statusBadgeEl);
 
     const specs = document.createElement("div"); specs.className = "robot-specs";
@@ -881,9 +922,11 @@ function renderRobotsPage(robots) {
     info.append(
       infoKicker, infoTitle,
       statRow("Connexion", connexionLabel),
-      statRow("Batterie", `${r.niveauBatterie}%`),
+      statRow("Batterie", r.niveauBatterie != null ? `${r.niveauBatterie}%` : "—"),
       statRow("Position", r.dernierePosition || "Non renseignée"),
-      statRow("Dernier signal", `${r.forceSignal} dBm`)
+      statRow("Force du signal", r.forceSignal != null ? `${r.forceSignal} dBm` : "—"),
+      statRow("Dernière activité", formatDateTime(r.derniereActivite)),
+      statRow("Robot actif", r.actif ? "Oui" : "Non")
     );
 
     const grid = document.createElement("div");
@@ -946,24 +989,28 @@ function renderHumidityChart(mesures) {
     label.textContent = Math.round(m.indiceRelatif);
     valueLabels.append(label);
     const xLabel = svgEl("text", { x, y: 280 });
-    const date = m.dateHeure ? new Date(m.dateHeure) : null;
-    xLabel.textContent = date && !Number.isNaN(date.getTime())
-      ? date.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })
-      : "—";
+    const date = parseServerDate(m.dateHeure);
+    xLabel.textContent = date ? date.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) : "—";
     xLabels.append(xLabel);
   });
 }
 
 function renderActivityFeed(activites) {
-  const list = $("#activityList"); if (!list || !Array.isArray(activites) || !activites.length) return;
+  const list = $("#activityList"); if (!list) return;
   list.replaceChildren();
+  if (!Array.isArray(activites) || !activites.length) {
+    const li = document.createElement("li");
+    const time = document.createElement("span"); time.className = "activity-time"; time.textContent = "—";
+    const content = document.createElement("div");
+    const title = document.createElement("strong"); title.textContent = "Aucune activité enregistrée";
+    content.append(title); li.append(time, content); list.append(li);
+    return;
+  }
   const icons = { mesure: "Mesure reçue", mission: "Mission", arrosage: "Intervention enregistrée", incident: "Incident signalé" };
   activites.slice(0, 8).forEach(a => {
     const li = document.createElement("li");
     const time = document.createElement("span"); time.className = "activity-time";
-    time.textContent = /^\d{4}-\d{2}-\d{2}/.test(a.horodatage || "")
-      ? new Date(a.horodatage).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })
-      : (a.horodatage || "—");
+    time.textContent = /^\d{4}-\d{2}-\d{2}/.test(a.horodatage || "") ? formatDateTime(a.horodatage) : (a.horodatage || "—");
     const content = document.createElement("div");
     const title = document.createElement("strong"); title.textContent = a.titre || icons[a.type] || "Activité";
     const detail = document.createElement("small"); detail.textContent = a.detail || "";
@@ -975,7 +1022,12 @@ function renderActivityFeed(activites) {
 
 function renderMonthlyChart(mois) {
   const area = $("#monthlyBarArea"); const axis = $("#monthlyBarAxis"); const footnote = $("#monthlyChartFootnote");
-  if (!area || !Array.isArray(mois) || !mois.length) return;
+  if (!area) return;
+  if (!Array.isArray(mois) || !mois.length) {
+    area.replaceChildren();
+    if (footnote) footnote.textContent = "Aucune mission enregistrée pour le moment.";
+    return;
+  }
   const maxTotal = Math.max(1, ...mois.map(m => Number(m.total) || 0));
   const axisTop = Math.max(5, Math.ceil(maxTotal / 5) * 5);
   if (axis) {
@@ -1006,32 +1058,26 @@ async function renderSeuilsTable() {
   if (!body) return;
   const isAdmin = state.role === "Administrateur";
   if (note) note.textContent = isAdmin
-    ? "Chaque modification est historisée dans le journal des seuils (audit)."
+    ? "Chaque modification est historisée dans le journal des seuils (audit). Une zone sans seuil personnalisé utilise le seuil par défaut du serveur (30 / 70)."
     : "Connectez-vous en tant qu'Administrateur pour modifier les seuils par zone.";
-  if (!state.zones.length) {
-    body.replaceChildren();
-    return;
-  }
-  const seuils = await Promise.all(
-    state.zones.map(zone => dataGateway.getSeuil(zone.id).catch(() => ({ valeurBasse: 30, valeurHaute: 70 })))
-  );
   body.replaceChildren();
-  state.zones.forEach((zone, index) => {
-    const seuil = seuils[index] || { valeurBasse: 30, valeurHaute: 70 };
+  if (!state.zones.length) return emptyRow(body, 4, "Aucune zone enregistrée.");
+  state.zones.forEach(zone => {
+    const seuil = state.seuils[zone.id];
     const row = document.createElement("tr");
-    row.append(cell(`${zone.name} · ${zone.parcelleNom || zone.parcelCode}`));
-
-    const basseTd = document.createElement("td");
-    const basseInput = document.createElement("input");
-    basseInput.type = "number"; basseInput.min = "0"; basseInput.max = "100"; basseInput.step = "0.1";
-    basseInput.value = seuil.valeurBasse; basseInput.disabled = !isAdmin; basseInput.className = "seuil-input";
-    basseTd.append(basseInput); row.append(basseTd);
-
-    const hauteTd = document.createElement("td");
-    const hauteInput = document.createElement("input");
-    hauteInput.type = "number"; hauteInput.min = "0"; hauteInput.max = "100"; hauteInput.step = "0.1";
-    hauteInput.value = seuil.valeurHaute; hauteInput.disabled = !isAdmin; hauteInput.className = "seuil-input";
-    hauteTd.append(hauteInput); row.append(hauteTd);
+    row.append(cell(`${zoneLabel(zone)}${seuil?.defaut ? " (seuil par défaut)" : ""}`));
+    if (!seuil) {
+      const td = cell("Seuil indisponible"); td.colSpan = 3; row.append(td); body.append(row); return;
+    }
+    const makeInput = value => {
+      const input = document.createElement("input");
+      input.type = "number"; input.min = "0"; input.max = "100"; input.step = "0.1";
+      input.value = value; input.disabled = !isAdmin; input.className = "seuil-input";
+      return input;
+    };
+    const basseInput = makeInput(seuil.basse); const hauteInput = makeInput(seuil.haute);
+    const basseTd = document.createElement("td"); basseTd.append(basseInput); row.append(basseTd);
+    const hauteTd = document.createElement("td"); hauteTd.append(hauteInput); row.append(hauteTd);
 
     const actionTd = document.createElement("td");
     if (isAdmin) {
@@ -1042,11 +1088,13 @@ async function renderSeuilsTable() {
         }
         try {
           await dataGateway.setSeuil(zone.id, basse, haute);
-          notify(`Seuils de ${zone.name} mis à jour et historisés.`);
-          renderSeuilsHistory().catch(e => console.warn("Erreur rafraîchissement historique des seuils:", e));
         } catch (err) {
-          notify(`Échec de mise à jour des seuils : ${err.message}`);
+          return notify(`Échec de mise à jour des seuils : ${err.message}`);
         }
+        notify(`Seuils de ${zone.name} mis à jour et historisés.`);
+        await loadSeuils();
+        renderSeuilsTable(); renderMeasurements(); renderGauge();
+        renderSeuilsHistory().catch(e => console.warn("Erreur rafraîchissement historique des seuils:", e));
       }));
     } else {
       actionTd.textContent = "—";
@@ -1078,52 +1126,179 @@ async function renderSeuilsHistory() {
     return;
   }
   history.forEach(entry => {
-    const zone = state.zones.find(z => z.id === entry.zoneId);
-    const zoneLabel = zone ? `${zone.name} · ${zone.parcelleNom || zone.parcelCode}` : `Zone #${entry.zoneId}`;
-    const ancien = `${entry.ancienneValeurBasse}% – ${entry.ancienneValeurHaute}%`;
-    const nouveau = `${entry.nouvelleValeurBasse}% – ${entry.nouvelleValeurHaute}%`;
-    const date = entry.dateModification ? new Date(entry.dateModification).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—";
+    const zone = findZoneById(entry.zoneId);
+    const label = entry.zoneNom ? `${entry.zoneNom}${entry.parcelleNom ? ` · ${entry.parcelleNom}` : ""}` : (zone ? zoneLabel(zone) : `Zone #${entry.zoneId}`);
+    const ancien = `${formatIndex(entry.ancienneValeurBasse)} – ${formatIndex(entry.ancienneValeurHaute)}`;
+    const nouveau = `${formatIndex(entry.nouvelleValeurBasse)} – ${formatIndex(entry.nouvelleValeurHaute)}`;
+    const date = formatDateTime(entry.dateModification);
     const row = document.createElement("tr");
-    [zoneLabel, entry.utilisateurNom, ancien, nouveau, date].forEach(v => row.append(cell(v)));
+    [label, entry.utilisateurNom, ancien, nouveau, date].forEach(v => row.append(cell(v)));
     body.append(row);
   });
+}
+
+function measurementDecisionText(measure, recommendation) {
+  const decision = decisionFor(measure);
+  if (decision === "invalid") return "Mesure invalide — aucune recommandation";
+  if (decision === "unknown") return "Seuil de la zone indisponible";
+  const seuil = state.seuils[measure.zoneId];
+  let text = decision === "low"
+    ? `Sous le seuil bas (${formatIndex(seuil.basse)}) — arrosage recommandé`
+    : decision === "high"
+      ? `Au-dessus du seuil haut (${formatIndex(seuil.haute)}) — aucune action`
+      : `Entre les seuils (${formatIndex(seuil.basse)}–${formatIndex(seuil.haute)}) — aucune action`;
+  if (recommendation) {
+    const label = DECISION_LABELS[recommendation.decision] || recommendation.decision;
+    text += ` · recommandation REC-${String(recommendation.id).padStart(3, "0")} : ${label.toLocaleLowerCase("fr")}`;
+  } else if (decision === "low") {
+    text += " · aucune recommandation enregistrée par le serveur";
+  }
+  return text;
 }
 
 function renderMeasurements() {
   const body = $("#measurementRows"); if (!body) return; body.replaceChildren();
-  const labels = { low: "Insuffisant — recommandation enregistrée", mid: "Aucune action", high: "Humidité suffisante" };
+  const recoByMesure = new Map(state.recommendations.map(r => [r.mesureId, r]));
+  if (!state.measurements.length) emptyRow(body, 6, "Aucune mesure reçue du serveur.");
   state.measurements.forEach(m => {
     const row = document.createElement("tr");
-    [m.reference, m.zone, m.date, m.valid ? m.index : "—"].forEach(v => row.append(cell(v)));
+    [m.reference, m.zone, m.date, m.valid ? formatIndex(m.index) : "—"].forEach(v => row.append(cell(v)));
     const validity = document.createElement("td"); validity.append(statusBadge(m.valid ? "Valide" : "Invalide")); row.append(validity);
-    row.append(cell(m.valid ? labels[decisionOf(m.index)] : (m.note || "Mesure ignorée")));
+    row.append(cell(measurementDecisionText(m, recoByMesure.get(m.id))));
     body.append(row);
   });
-  const valid = state.measurements.filter(m => m.valid);
+  // Donut : seules les mesures valides dont la zone a un seuil connu sont comptées.
   const counts = { low: 0, mid: 0, high: 0 };
-  valid.forEach(m => counts[decisionOf(m.index)]++);
+  state.measurements.forEach(m => { const d = decisionFor(m); if (d in counts) counts[d]++; });
+  const total = counts.low + counts.mid + counts.high;
   $("#decLow").textContent = counts.low; $("#decMid").textContent = counts.mid; $("#decHigh").textContent = counts.high;
-  $("#donutTotal").textContent = valid.length;
-  const total = valid.length || 1, a = counts.high / total * 100, b = a + counts.mid / total * 100;
-  $("#decisionDonut").style.background = valid.length ? `conic-gradient(#39734b 0 ${a}%, #3287b5 ${a}% ${b}%, #91a9bb ${b}% 100%)` : "#25434a";
-  const markers = $("#measurementMarkers"); if (!markers) return; markers.replaceChildren();
-  valid.slice(0, 3).forEach((m, i) => {
-    const dot = document.createElement("span"); dot.className = "measurement-marker"; dot.title = `Indice ${m.index}`;
-    dot.style.top = `${100 - m.index}%`; dot.style.left = `${36 + i * 15}%`; markers.append(dot);
+  $("#donutTotal").textContent = total;
+  const a = total ? counts.high / total * 100 : 0, b = total ? a + counts.mid / total * 100 : 0;
+  $("#decisionDonut").style.background = total ? `conic-gradient(#39734b 0 ${a}%, #3287b5 ${a}% ${b}%, #91a9bb ${b}% 100%)` : "#25434a";
+  renderGauge();
+}
+
+function renderRecommendations() {
+  const pendingBody = $("#pendingRecoRows"); const decidedBody = $("#decidedRecoRows");
+  if (!pendingBody || !decidedBody) return;
+  pendingBody.replaceChildren(); decidedBody.replaceChildren();
+  const reference = r => `REC-${String(r.id).padStart(3, "0")}`;
+  const zoneText = r => `${r.zoneNom || `Zone #${r.zoneId}`} · ${r.parcelleNom || "Parcelle inconnue"}`;
+  const pending = state.recommendations.filter(r => r.decision === "en_attente");
+  const decided = state.recommendations.filter(r => r.decision !== "en_attente")
+    .sort((x, y) => (parseServerDate(y.decideLe)?.getTime() || 0) - (parseServerDate(x.decideLe)?.getTime() || 0));
+  if (!pending.length) emptyRow(pendingBody, 5, "Aucune recommandation en attente de décision.");
+  pending.forEach(r => {
+    const row = document.createElement("tr");
+    [reference(r), zoneText(r), `MES-${String(r.mesureId).padStart(3, "0")} · indice ${formatIndex(r.indiceRelatif)} (seuil bas ${formatIndex(r.seuilBas)})`, formatDateTime(r.dateHeure)].forEach(v => row.append(cell(v)));
+    const actions = document.createElement("td");
+    const decide = decision => async () => {
+      const validate = decision === "validee";
+      const commentaire = await askText({
+        title: `${validate ? "Valider" : "Rejeter"} la recommandation ${reference(r)}`,
+        message: `${zoneText(r)} · indice ${formatIndex(r.indiceRelatif)} (seuil bas ${formatIndex(r.seuilBas)}).${validate ? "\nValider ne déclenche aucun arrosage ; l'intervention réelle s'enregistre dans Irrigation et interventions." : ""}`,
+        label: "Commentaire (facultatif)", required: false,
+        confirmLabel: validate ? "Confirmer la validation" : "Confirmer le rejet"
+      });
+      if (commentaire === null) return;
+      try { await dataGateway.decideRecommendation(r.id, decision, commentaire); }
+      catch (error) { notify(`Décision refusée : ${error.message}`); return reloadRecommendations(); }
+      notify(`Recommandation ${reference(r)} ${validate ? "validée" : "rejetée"}. Aucun arrosage n'a été déclenché.`);
+      await reloadRecommendations();
+    };
+    actions.append(actionButton("Valider", "table-action", decide("validee")), actionButton("Rejeter", "table-action danger-text", decide("rejetee")));
+    row.append(actions); pendingBody.append(row);
   });
+  if (!decided.length) emptyRow(decidedBody, 6, "Aucune décision enregistrée pour le moment.");
+  decided.forEach(r => {
+    const row = document.createElement("tr");
+    [reference(r), zoneText(r)].forEach(v => row.append(cell(v)));
+    const decisionTd = document.createElement("td"); decisionTd.append(statusBadge(DECISION_LABELS[r.decision] || r.decision)); row.append(decisionTd);
+    [r.decidePar || "—", formatDateTime(r.decideLe), r.commentaire || "—"].forEach(v => row.append(cell(v)));
+    decidedBody.append(row);
+  });
+}
+
+function refreshGaugeZones() {
+  const select = $("#gaugeZone"); if (!select) return;
+  const previous = select.value; select.replaceChildren();
+  state.zones.forEach(zone => {
+    const option = document.createElement("option"); option.value = String(zone.id); option.textContent = zoneLabel(zone); select.append(option);
+  });
+  if ([...select.options].some(option => option.value === previous)) select.value = previous;
+  else {
+    const withMeasures = state.zones.find(zone => state.measurements.some(m => m.zoneId === zone.id && m.valid));
+    if (withMeasures) select.value = String(withMeasures.id);
+  }
+}
+
+// Jauge d'étalonnage : bandes et graduations issues des seuils de la zone choisie,
+// repères = dernières mesures valides de cette zone.
+function renderGauge() {
+  const select = $("#gaugeZone"); const scale = $("#measurementScale"); const markers = $("#measurementMarkers");
+  const footnote = $("#gaugeFootnote");
+  if (!select || !scale || !markers) return;
+  const zone = findZoneById(select.value);
+  const seuil = zone ? state.seuils[zone.id] : null;
+  const bands = { high: $(".band-high"), middle: $(".band-middle"), low: $(".band-low") };
+  scale.replaceChildren(); markers.replaceChildren();
+  const setBand = (el, top, height) => { if (el) { el.style.top = `${top}%`; el.style.height = `${height}%`; el.style.bottom = "auto"; el.hidden = !seuil; } };
+  if (!zone || !seuil) {
+    Object.values(bands).forEach(el => { if (el) el.hidden = true; });
+    ["legendLowRange", "legendMidRange", "legendHighRange"].forEach(id => { $(`#${id}`).textContent = "—"; });
+    if (footnote) footnote.textContent = zone ? "Seuil de la zone indisponible : aucune lecture possible." : "Aucune zone enregistrée.";
+    return;
+  }
+  const basse = Math.min(100, Math.max(0, seuil.basse)); const haute = Math.min(100, Math.max(0, seuil.haute));
+  setBand(bands.high, 0, 100 - haute);
+  setBand(bands.middle, 100 - haute, haute - basse);
+  setBand(bands.low, 100 - basse, basse);
+  [100, haute, basse, 0].forEach(value => {
+    const span = document.createElement("span"); span.textContent = formatIndex(value); span.style.top = `${100 - value}%`; scale.append(span);
+  });
+  $("#legendLowRange").textContent = `0 à ${formatIndex(basse)}`;
+  $("#legendMidRange").textContent = `${formatIndex(basse)} à ${formatIndex(haute)}`;
+  $("#legendHighRange").textContent = `${formatIndex(haute)} à 100`;
+  const recent = state.measurements
+    .filter(m => m.zoneId === zone.id && m.valid && m.index != null)
+    .sort((x, y) => y.timestamp - x.timestamp)
+    .slice(0, 5)
+    .reverse();
+  recent.forEach((m, i) => {
+    const dot = document.createElement("span"); dot.className = "measurement-marker";
+    dot.title = `${m.reference} · indice ${formatIndex(m.index)} · ${m.date}`;
+    dot.style.top = `${100 - Math.min(100, Math.max(0, m.index))}%`;
+    dot.style.left = `${recent.length === 1 ? 50 : 15 + i * (70 / (recent.length - 1))}%`;
+    markers.append(dot);
+  });
+  if (footnote) {
+    footnote.textContent = `${zoneLabel(zone)} : seuil bas ${formatIndex(seuil.basse)}, seuil haut ${formatIndex(seuil.haute)}${seuil.defaut ? " (seuils par défaut, aucun seuil personnalisé)" : ""}. `
+      + (recent.length ? `${recent.length} dernière${recent.length > 1 ? "s" : ""} mesure${recent.length > 1 ? "s" : ""} valide${recent.length > 1 ? "s" : ""} affichée${recent.length > 1 ? "s" : ""}, de la plus ancienne à la plus récente.` : "Aucune mesure valide pour cette zone.");
+  }
 }
 
 function renderIncidents() {
   const body = $("#incidentRows"); if (!body) return; body.replaceChildren();
+  if (!state.incidents.length) return emptyRow(body, 6, "Aucun incident enregistré sur le serveur.");
   state.incidents.forEach(inc => {
     const row = document.createElement("tr");
-    [inc.reference, inc.robot || ROBOT_ID, inc.type, inc.date].forEach(v => row.append(cell(v)));
+    [inc.reference, inc.robot, inc.type, inc.date].forEach(v => row.append(cell(v)));
     const status = document.createElement("td"); status.append(statusBadge(inc.status)); row.append(status);
     const actions = document.createElement("td");
-    actions.append(actionButton("Examiner", "table-action", () => openInformation(`Incident ${inc.reference}`, inc.details)));
-    if (inc.status === "Ouvert" && state.role !== "Administrateur") actions.append(actionButton("Marquer résolu", "table-action", () => {
-      if (!window.confirm(`Confirmer la résolution de ${inc.reference} ? Le redémarrage du robot reste une action distincte.`)) return;
-      inc.status = "Résolu"; inc.details = "Incident marqué comme résolu par un utilisateur autorisé."; persistState(); renderIncidents(); updateDashboard(); notify("Incident marqué comme résolu.");
+    actions.append(actionButton("Examiner", "table-action", () => openInformation(`Incident ${inc.reference}`,
+      `Robot : ${inc.robot}\nMission : ${inc.missionId != null ? `MIS-${String(inc.missionId).padStart(3, "0")}` : "—"}\nType : ${inc.type}\nDate : ${inc.date}\nÉtat : ${inc.status}\n\n${inc.details}`
+      + (inc.statut === "resolu" ? `\n\nRésolution (${formatDateTime(inc.resoluLe)}) : ${inc.resolution || "—"}` : ""))));
+    if (inc.statut === "ouvert") actions.append(actionButton("Marquer résolu", "table-action", async () => {
+      const resolution = await askText({
+        title: `Résoudre l'incident ${inc.reference}`,
+        message: `${inc.type} · ${inc.robot} · ${inc.date}. Le redémarrage du robot reste une action distincte.`,
+        label: "Texte de résolution (obligatoire)", required: true, confirmLabel: "Confirmer la résolution"
+      });
+      if (resolution === null) return;
+      try { await dataGateway.resolveIncident(inc.id, resolution); }
+      catch (error) { notify(`Résolution refusée : ${error.message}`); return reloadIncidents(); }
+      notify(`Incident ${inc.reference} marqué comme résolu.`);
+      await reloadIncidents();
     }));
     row.append(actions); body.append(row);
   });
@@ -1140,8 +1315,9 @@ function applyBranding() {
 function refreshMissionParcelOptions() {
   const select = $("#missionParcel"); if (!select) return;
   const current = select.value; select.replaceChildren();
-  state.parcels.filter(parcel => parcel.status === "Active" && activeZonesOf(parcel.code).length >= 3).forEach(parcel => {
-    const option = document.createElement("option"); option.value = parcel.name; option.textContent = `${parcel.name} — ${parcel.crop}`; select.append(option);
+  state.parcels.filter(parcel => zonesOfParcel(parcel.id).length >= 3).forEach(parcel => {
+    const option = document.createElement("option"); option.value = String(parcel.id);
+    option.textContent = `${parcel.name} — ${zonesOfParcel(parcel.id).length} zones`; select.append(option);
   });
   if ([...select.options].some(option => option.value === current)) select.value = current;
   refreshMissionZones();
@@ -1163,82 +1339,81 @@ function exportTable(tableSelector, filename) {
 }
 
 async function loadApiData() {
-  if (DATA_CONFIG.DATA_MODE !== "api") return;
   if (!DATA_CONFIG.API_BASE_URL) return notify("Mode API : renseignez l'adresse du serveur dans script.js.");
-  const token = getAuthToken();
-  if (!token) return;
+  if (!getAuthToken()) return;
+  const safe = (promise, label) => promise.catch(e => {
+    // 401 : la session expirée est déjà signalée à l'utilisateur, inutile de répéter l'avertissement.
+    if (e.status !== 401) console.warn(`Erreur chargement ${label}:`, e);
+    return null;
+  });
+  const [
+    parcels, zones, cultures, interventions, missions, measurements, incidents, synthese,
+    monthlyMissions, recentActivities, sensors, robots, humidityHistory, recommendations
+  ] = await Promise.all([
+    safe(dataGateway.listParcels(), "parcelles"),
+    safe(dataGateway.listZones(), "zones"),
+    safe(dataGateway.listCultures(), "cultures"),
+    safe(dataGateway.listInterventions(), "interventions"),
+    safe(dataGateway.listMissions(), "missions"),
+    safe(dataGateway.listMeasurements(), "mesures"),
+    safe(dataGateway.listIncidents(), "incidents"),
+    safe(dataGateway.getDashboard(), "synthèse"),
+    safe(dataGateway.getMonthlyMissions(), "missions mensuelles"),
+    safe(dataGateway.getRecentActivities(), "activités récentes"),
+    safe(dataGateway.listSensors(), "capteurs"),
+    safe(dataGateway.listRobots(), "robots"),
+    safe(dataGateway.getHumidityHistory(7), "historique d'humidité"),
+    safe(dataGateway.listRecommendations(), "recommandations")
+  ]);
+  // Session expirée pendant le chargement : l'état a été purgé, rien à afficher.
+  if (!getAuthToken()) return;
 
-  try {
-    const [
-      parcels, zones, interventions, missions, measurements, incidents, synthese,
-      robotStatus, monthlyMissions, recentActivities, sensors, robots, humidityHistory
-    ] = await Promise.all([
-      dataGateway.listParcels().catch(e => { console.warn("Erreur chargement parcelles:", e); return null; }),
-      dataGateway.listZones().catch(e => { console.warn("Erreur chargement zones:", e); return null; }),
-      dataGateway.listInterventions().catch(e => { console.warn("Erreur chargement interventions:", e); return null; }),
-      dataGateway.listMissions().catch(e => { console.warn("Erreur chargement missions:", e); return null; }),
-      dataGateway.listMeasurements().catch(e => { console.warn("Erreur chargement mesures:", e); return null; }),
-      dataGateway.listIncidents().catch(e => { console.warn("Erreur chargement incidents:", e); return null; }),
-      dataGateway.getDashboard().catch(e => { console.warn("Erreur chargement synthèse:", e); return null; }),
-      dataGateway.getRobotStatus(1).catch(e => { console.warn("Erreur chargement télémétrie robot:", e); return null; }),
-      dataGateway.getMonthlyMissions().catch(e => { console.warn("Erreur chargement missions mensuelles:", e); return null; }),
-      dataGateway.getRecentActivities().catch(e => { console.warn("Erreur chargement activités récentes:", e); return null; }),
-      dataGateway.listSensors().catch(e => { console.warn("Erreur chargement capteurs:", e); return null; }),
-      dataGateway.listRobots().catch(e => { console.warn("Erreur chargement liste des robots:", e); return null; }),
-      dataGateway.getHumidityHistory(7).catch(e => { console.warn("Erreur chargement historique d'humidité:", e); return null; })
-    ]);
+  if (Array.isArray(parcels)) state.parcels = parcels;
+  if (Array.isArray(zones)) state.zones = zones;
+  if (Array.isArray(cultures)) state.cultures = cultures;
+  if (Array.isArray(interventions)) state.interventions = interventions;
+  if (Array.isArray(missions)) state.missions = missions;
+  if (Array.isArray(measurements)) state.measurements = measurements;
+  if (Array.isArray(incidents)) state.incidents = incidents;
+  if (Array.isArray(robots)) state.robots = robots;
+  if (Array.isArray(sensors)) state.sensors = sensors;
+  if (Array.isArray(recommendations)) state.recommendations = recommendations;
+  await loadSeuils();
+  if (!getAuthToken()) return;
 
-    if (Array.isArray(parcels)) state.parcels = parcels;
-    if (Array.isArray(zones)) state.zones = zones;
-    if (Array.isArray(interventions)) state.interventions = interventions;
-    if (Array.isArray(missions)) state.missions = missions;
-    if (Array.isArray(measurements)) state.measurements = measurements;
-    if (Array.isArray(incidents)) state.incidents = incidents;
-    if (Array.isArray(sensors)) state.sensors = sensors;
+  if (state.role === "Administrateur") await reloadUsers();
 
-    if (state.role === "Administrateur") {
-      try {
-        const users = await dataGateway.listUsers();
-        if (Array.isArray(users)) state.users = users;
-        renderUsers();
-      } catch (err) {
-        console.warn("Erreur chargement utilisateurs (admin):", err);
-      }
-    }
+  renderParcels();
+  renderZones();
+  renderMissions();
+  renderInterventions();
+  renderIncidents();
+  renderSensors();
+  refreshMissionParcelOptions();
+  refreshZoneParcelOptions();
+  refreshInterventionZones();
+  refreshCultureOptions();
+  refreshMissionRobots();
+  refreshGaugeZones();
+  renderMeasurements();
+  renderRecommendations();
+  renderRobotStrip();
+  renderRobotsPage(state.robots);
+  renderMonthlyChart(monthlyMissions);
+  renderActivityFeed(recentActivities);
+  renderHumidityChart(humidityHistory);
+  renderSeuilsTable().catch(e => console.warn("Erreur affichage des seuils par zone:", e));
+  renderSeuilsHistory().catch(e => console.warn("Erreur chargement historique des seuils:", e));
+  updateDashboard();
 
-    renderParcels();
-    renderZones();
-    renderMissions();
-    renderInterventions();
-    renderMeasurements();
-    renderIncidents();
-    renderSensors();
-    refreshMissionParcelOptions();
-    refreshZoneParcelOptions();
-    refreshInterventionZones();
-    renderRobotStrip(robotStatus);
-    renderRobotsPage(robots);
-    renderMonthlyChart(monthlyMissions);
-    renderActivityFeed(recentActivities);
-    renderHumidityChart(humidityHistory);
-    renderSeuilsTable().catch(e => console.warn("Erreur chargement seuils par zone:", e));
-    renderSeuilsHistory().catch(e => console.warn("Erreur chargement historique des seuils:", e));
-
-    if (synthese) {
-      const pad = n => String(n).padStart(2, "0");
-      if (synthese.totalParcelles != null) $("#parcelCount").textContent = pad(synthese.totalParcelles);
-      if (synthese.totalMissions != null) $("#missionCount").textContent = pad(synthese.totalMissions);
-      if (synthese.totalMesures != null) $("#measurementCount").textContent = pad(synthese.totalMesures);
-      if (synthese.incidentsSignales != null) $("#incidentCount").textContent = pad(synthese.incidentsSignales);
-      if (synthese.totalArrosagesManuels != null) $("#interventionTotal").textContent = String(synthese.totalArrosagesManuels);
-    } else {
-      updateDashboard();
-    }
-
-    notify("Données synchronisées avec le serveur Axum.");
-  } catch (error) {
-    notify(`Synchronisation API partielle : ${error.message}`);
+  if (synthese) {
+    const pad = n => String(n).padStart(2, "0");
+    if (synthese.totalParcelles != null) $("#parcelCount").textContent = pad(synthese.totalParcelles);
+    if (synthese.totalMissions != null) $("#missionCount").textContent = pad(synthese.totalMissions);
+    if (synthese.totalMesures != null) $("#measurementCount").textContent = pad(synthese.totalMesures);
+    if (synthese.totalArrosagesManuels != null) $("#interventionTotal").textContent = String(synthese.totalArrosagesManuels);
   }
+  notify("Données synchronisées avec le serveur Axum.");
 }
 
 // Navigation et recherche
@@ -1293,28 +1468,35 @@ $("#parcelForm").addEventListener("submit", async event => {
   event.preventDefault(); if (!canAccess("parcels")) return notify("Action non autorisée.");
   const form = event.currentTarget; if (!form.reportValidity()) return;
   const data = new FormData(form);
-  const parcel = { name: String(data.get("name")).trim(), crop: String(data.get("crop")).trim(), zones: Number(data.get("zones")), status: "Active" };
-  if (!parcel.name || !parcel.crop || !Number.isInteger(parcel.zones) || parcel.zones < 1 || parcel.zones > 99) return notify("Vérifiez les informations de la parcelle.");
-  if (DATA_CONFIG.DATA_MODE === "api") {
-    try {
-      const saved = await dataGateway.createParcel(parcel);
-      state.parcels.unshift(saved);
-      notify("Parcelle et ses zones créées avec succès sur le serveur.");
-    } catch (error) { return notify(`Enregistrement impossible : ${error.message}`); }
-  } else {
-    const code = `PAR-${String(state.nextParcel++).padStart(3, "0")}`;
-    state.parcels.push({ ...parcel, code });
-    for (let i = 1; i <= parcel.zones; i++) state.zones.push({ code: `ZON-${String(state.nextZone++).padStart(3, "0")}`, name: `Zone ${String(i).padStart(2, "0")}`, parcelCode: code, status: "Active" });
+  const parcel = {
+    name: String(data.get("name")).trim(),
+    localisation: String(data.get("localisation")).trim(),
+    crop: String(data.get("crop")).trim(),
+    zones: Number(data.get("zones"))
+  };
+  if (!parcel.name || !parcel.localisation || !parcel.crop || !Number.isInteger(parcel.zones) || parcel.zones < 1 || parcel.zones > 99) {
+    return notify("Vérifiez le nom, la localisation, la culture et le nombre de zones.");
   }
-  persistState(); renderParcels(); renderZones(); refreshMissionParcelOptions(); refreshZoneParcelOptions(); refreshInterventionZones(); form.reset(); $("#parcelModal").close();
+  let result;
+  try { result = await dataGateway.createParcel(parcel); }
+  catch (error) { return notify(`Enregistrement impossible : ${error.message}`); }
+  form.reset(); $("#parcelModal").close();
+  if (result.failures.length) {
+    openInformation("Parcelle créée partiellement", `La parcelle ${result.parcelle.nom} a été créée, mais certaines zones ont été refusées par le serveur :\n${result.failures.join("\n")}`);
+  } else {
+    notify(`Parcelle ${result.parcelle.nom} et ses ${parcel.zones} zone(s) créées sur le serveur.`);
+  }
+  try { await reloadReferentials(); } catch (error) { notify(`Rechargement impossible : ${error.message}`); }
 });
 
 $("#missionParcel").addEventListener("change", refreshMissionZones);
+$("#gaugeZone").addEventListener("change", renderGauge);
 
 // Missions : Planification connectée à Axum (SQ05)
 $("#planMissionBtn").addEventListener("click", () => {
-  refreshMissionParcelOptions();
-  if (!state.parcels.some(parcel => parcel.status === "Active" && activeZonesOf(parcel.code).length >= 3)) return notify("Aucune parcelle active ne possède au moins trois zones pour cette mission.");
+  refreshMissionParcelOptions(); refreshMissionRobots();
+  if (!$("#missionParcel").options.length) return notify("Aucune parcelle ne possède au moins trois zones pour une mission.");
+  if (!$("#missionRobot").options.length) return notify("Aucun robot enregistré sur le serveur : impossible de planifier une mission.");
   const form = $("#missionForm");
   form.reset();
   refreshMissionZones();
@@ -1324,24 +1506,25 @@ $("#planMissionBtn").addEventListener("click", () => {
 $("#missionForm").addEventListener("submit", async event => {
   event.preventDefault(); if (!canAccess("missions")) return notify("Action non autorisée.");
   const form = event.currentTarget; if (!form.reportValidity()) return;
-  const activeParcel = state.parcels.find(parcel => parcel.name === new FormData(form).get("parcel") && parcel.status === "Active");
-  const zones = new FormData(form).getAll("zones").map(String);
-  if (!activeParcel) return notify("Choisissez une parcelle active.");
-  if (zones.length < 3) return notify("Une mission doit contenir au moins trois zones valides (SQ05).");
-
-  if (DATA_CONFIG.DATA_MODE === "api") {
-    try {
-      const created = await dataGateway.createMission({ parcel: activeParcel.name, zones });
-      state.missions.unshift(created);
-      notify("Mission planifiée avec succès sur le serveur pour ROBO-01.");
-    } catch (error) {
-      return notify(`Planification impossible : ${error.message}`);
-    }
-  } else {
-    state.missions.unshift({ reference: `MIS-${String(state.nextMission++).padStart(3, "0")}`, parcel: activeParcel.name, robot: ROBOT_ID, zones, date: new Date().toLocaleDateString("fr-FR"), status: "Planifiée" });
-    notify("Mission enregistrée localement.");
+  const data = new FormData(form);
+  const parcel = state.parcels.find(item => item.id === Number(data.get("parcel")));
+  const robot = state.robots.find(item => item.id === Number(data.get("robot")));
+  if (!parcel) return notify("Parcelle introuvable : choisissez une parcelle enregistrée.");
+  if (!robot) return notify("Robot introuvable : choisissez un robot enregistré.");
+  const zoneIds = data.getAll("zones").map(Number);
+  const zones = zoneIds.map(findZoneById);
+  if (zones.some(zone => !zone || zone.parcelId !== parcel.id)) return notify("Une zone cochée n'est pas reconnue pour cette parcelle : action refusée.");
+  if (zones.length < 3) return notify("Une mission doit contenir au moins trois zones (SQ05).");
+  // Ordre de parcours réel des zones dans la parcelle.
+  zones.sort((a, b) => (a.ordreParcours || 0) - (b.ordreParcours || 0));
+  try {
+    await dataGateway.createMission({ robotId: robot.id, zoneIds: zones.map(zone => zone.id) });
+  } catch (error) {
+    return notify(`Planification impossible : ${error.message}`);
   }
-  persistState(); renderMissions(); updateDashboard(); form.reset(); $("#missionModal").close();
+  notify(`Mission planifiée sur le serveur pour ${robot.nom}.`);
+  form.reset(); $("#missionModal").close();
+  await reloadMissions();
 });
 
 // Interventions : Enregistrement connecté à POST /api/arrosages-manuels (SQ13)
@@ -1356,64 +1539,51 @@ $("#addInterventionBtn").addEventListener("click", () => {
 $("#interventionForm").addEventListener("submit", async event => {
   event.preventDefault();
   const form = event.currentTarget; if (!form.reportValidity()) return;
-  const data = new FormData(form); const volumeValue = String(data.get("volume")).trim();
-  const intervention = {
-    zone: String(data.get("zone")).trim(),
-    operator: state.user?.nom || "Opérateur 01",
-    durationMinutes: Number(data.get("duration")),
-    volumeLitres: volumeValue ? Number(volumeValue) : null,
-    status: "Enregistrée"
-  };
-  if (!intervention.zone || !Number.isFinite(intervention.durationMinutes) || intervention.durationMinutes <= 0 || (volumeValue && (!Number.isFinite(intervention.volumeLitres) || intervention.volumeLitres < 0))) return notify("Vérifiez la durée et le volume.");
-
-  if (DATA_CONFIG.DATA_MODE === "api") {
-    try {
-      const saved = await dataGateway.createIntervention(intervention);
-      state.interventions.unshift(saved);
-      notify("Intervention d'irrigation enregistrée sur le serveur.");
-    } catch (error) { return notify(`Enregistrement impossible : ${error.message}`); }
-  } else {
-    state.interventions.unshift({ reference: `INT-${String(state.nextIntervention++).padStart(3, "0")}`, zone: intervention.zone, operator: intervention.operator, duration: `${intervention.durationMinutes} min`, volume: intervention.volumeLitres === null ? "Non renseigné" : `${intervention.volumeLitres} L`, status: intervention.status });
-    notify("Intervention enregistrée localement.");
-  }
-  persistState(); renderInterventions(); updateDashboard(); form.reset(); $("#interventionModal").close();
+  const data = new FormData(form);
+  const zone = findZoneById(data.get("zone"));
+  if (!zone) return notify("Zone introuvable : rechargez la page et choisissez une zone enregistrée sur le serveur.");
+  const durationMinutes = Number(data.get("duration"));
+  if (!Number.isInteger(durationMinutes) || durationMinutes <= 0) return notify("La durée doit être un nombre entier de minutes strictement positif.");
+  try {
+    await dataGateway.createIntervention({ zoneId: zone.id, durationMinutes });
+  } catch (error) { return notify(`Enregistrement impossible : ${error.message}`); }
+  notify(`Intervention enregistrée sur le serveur pour ${zoneLabel(zone)}.`);
+  form.reset(); $("#interventionModal").close();
+  await reloadInterventions();
 });
 
 // Zones agricoles : Création connectée à POST /api/zones (SQ06)
 $("#addZoneBtn").addEventListener("click", () => {
-  refreshZoneParcelOptions();
-  if (!$("#zoneParcelSelect").options.length) return notify("Ajoutez d'abord une parcelle active.");
-  const form = $("#zoneForm"); form.reset(); refreshZoneParcelOptions();
+  refreshZoneParcelOptions(); refreshCultureOptions();
+  if (!$("#zoneParcelSelect").options.length) return notify("Ajoutez d'abord une parcelle.");
+  if ($("#zoneCultureSelect").options.length <= 1) return notify("Aucune culture enregistrée : créez une parcelle avec sa culture d'abord.");
+  const form = $("#zoneForm"); form.reset(); refreshZoneParcelOptions(); refreshCultureOptions();
   $("#zoneModal")._captureOpeningValues(); $("#zoneModal").showModal();
 });
 $("#zoneForm").addEventListener("submit", async event => {
   event.preventDefault(); if (!canAccess("zones")) return notify("Action non autorisée.");
   const form = event.currentTarget; if (!form.reportValidity()) return;
-  const data = new FormData(form); const parcel = state.parcels.find(item => item.code === data.get("parcelCode") && item.status === "Active");
+  const data = new FormData(form);
+  const parcel = state.parcels.find(item => item.id === Number(data.get("parcelId")));
+  const culture = state.cultures.find(item => item.id === Number(data.get("cultureId")));
   const name = String(data.get("name")).trim();
-  if (!parcel || !name) return notify("Choisissez une parcelle active et indiquez le nom de la zone.");
-  if (state.zones.some(zone => zone.parcelCode === parcel.code && zone.name.toLocaleLowerCase("fr") === name.toLocaleLowerCase("fr"))) return notify("Cette zone existe déjà dans cette parcelle.");
-
-  if (DATA_CONFIG.DATA_MODE === "api") {
-    try {
-      const created = await dataGateway.createZone({ parcelCode: parcel.code, name });
-      state.zones.push(created);
-      parcel.zones = state.zones.filter(zone => zone.parcelCode === parcel.code).length;
-      notify("Zone créée et rattachée avec succès sur le serveur.");
-    } catch (error) {
-      return notify(`Création impossible : ${error.message}`);
-    }
-  } else {
-    state.zones.push({ code: `ZON-${String(state.nextZone++).padStart(3, "0")}`, name, parcelCode: parcel.code, status: "Active" });
-    parcel.zones = state.zones.filter(zone => zone.parcelCode === parcel.code).length;
-    notify("Zone enregistrée localement.");
-  }
-  persistState(); renderZones(); renderParcels(); refreshMissionParcelOptions(); refreshInterventionZones();
+  const localisation = String(data.get("localisation") || "").trim();
+  if (!parcel) return notify("Parcelle introuvable : choisissez une parcelle enregistrée.");
+  if (!culture) return notify("Choisissez explicitement la culture de la zone.");
+  if (!name) return notify("Indiquez le nom de la zone.");
+  if (zonesOfParcel(parcel.id).some(zone => zone.name.toLocaleLowerCase("fr") === name.toLocaleLowerCase("fr"))) return notify("Cette zone existe déjà dans cette parcelle.");
+  try {
+    await dataGateway.createZone({ parcelId: parcel.id, name, cultureId: culture.id, localisation });
+  } catch (error) { return notify(`Création impossible : ${error.message}`); }
+  notify(`Zone ${name} (${culture.name}) créée dans ${parcel.name}.`);
   form.reset(); $("#zoneModal").close();
+  try { await reloadReferentials(); } catch (error) { notify(`Rechargement impossible : ${error.message}`); }
 });
 
 // Capteurs : inventaire
 $("#addSensorBtn").addEventListener("click", () => {
+  refreshMissionRobots();
+  if (!$("#sensorRobot").options.length) return notify("Aucun robot enregistré sur le serveur : impossible d'associer un capteur.");
   const form = $("#sensorForm"); form.reset(); $("#sensorModal")._captureOpeningValues(); $("#sensorModal").showModal();
 });
 $("#sensorForm").addEventListener("submit", async event => {
@@ -1422,15 +1592,16 @@ $("#sensorForm").addEventListener("submit", async event => {
   const data = new FormData(form); const id = String(data.get("hardwareId")).trim().toUpperCase();
   if (state.sensors.some(sensor => sensor.id.toUpperCase() === id)) return notify("Cet identifiant de capteur existe déjà.");
   const type = String(data.get("type"));
+  const robot = state.robots.find(item => item.id === Number(data.get("robotId")));
+  if (!robot) return notify("Robot introuvable : choisissez un robot enregistré.");
   try {
-    const saved = await dataGateway.createSensor({ id, type });
-    state.sensors.push(saved);
-    notify("Capteur enregistré auprès du serveur et ajouté à l'inventaire.");
+    await dataGateway.createSensor({ id, type, robotId: robot.id });
   } catch (err) {
-    state.sensors.push({ id, type, robot: ROBOT_ID, status: "À connecter", lastSignal: "Non disponible" });
-    notify(`Capteur ajouté localement (échec serveur : ${err.message}).`);
+    return notify(`Enregistrement du capteur refusé : ${err.message}`);
   }
-  persistState(); renderSensors(); form.reset(); $("#sensorModal").close();
+  notify(`Capteur ${id} enregistré sur le serveur pour ${robot.nom}.`);
+  form.reset(); $("#sensorModal").close();
+  await reloadSensors();
 });
 
 // Gestion des Utilisateurs (Administrateur)
@@ -1458,11 +1629,10 @@ $("#userForm")?.addEventListener("submit", async event => {
   };
   try {
     const res = await dataGateway.createUser(newUser);
-    notify("Compte utilisateur créé avec succès sur le backend.");
-    if (res.utilisateur) state.users.push(res.utilisateur);
-    renderUsers();
+    notify(`Compte ${res?.utilisateur?.identifiantConnexion || newUser.identifiantConnexion} créé sur le serveur.`);
     form.reset();
     $("#userModal")?.close();
+    await reloadUsers();
   } catch (error) {
     notify(`Création utilisateur impossible : ${error.message}`);
   }
@@ -1507,6 +1677,7 @@ loginForm.addEventListener("submit", async event => {
   const username = String(data.get("username")).trim();
   const password = String(data.get("password"));
 
+  setLoginMessage("");
   try {
     const authResult = await dataGateway.login(username, password);
     const token = authResult.token || authResult.jeton;
@@ -1522,6 +1693,7 @@ loginForm.addEventListener("submit", async event => {
       role
     });
 
+    sessionExpiredHandled = false;
     state.role = role;
     state.user = { nom: authResult.nom || username, identifiant: authResult.identifiantConnexion };
     renderCurrentUser();
@@ -1530,10 +1702,14 @@ loginForm.addEventListener("submit", async event => {
     loginDialog.close();
     showPage("dashboard");
     notify(`Bienvenue ${authResult.nom || username} (${role}). Connecté à l'API.`);
-    await loadApiData();
   } catch (error) {
-    notify(`Échec d'authentification : ${error.message}`);
+    // 401 du login : message d'identifiants incorrects du serveur (identique pour un compte désactivé).
+    const message = error.status === 401 ? (error.message || "Identifiants incorrects.") : error.message;
+    setLoginMessage(`Échec d'authentification : ${message}`);
+    notify(`Échec d'authentification : ${message}`);
+    return;
   }
+  loadApiData().catch(error => notify(`Synchronisation partielle : ${error.message}`));
 });
 
 loginDialog.addEventListener("cancel", event => event.preventDefault());
@@ -1543,38 +1719,51 @@ loginDialog.addEventListener("close", () => {
   }
 });
 
+function setLoginMessage(message) {
+  const el = $("#loginMessage"); if (!el) return;
+  el.textContent = message; el.hidden = !message;
+}
+
 function clearSessionState() {
-  state.parcels = [];
-  state.zones = [];
-  state.missions = [];
-  state.interventions = [];
-  state.measurements = [];
-  state.incidents = [];
-  state.sensors = [];
-  state.users = [];
+  Object.assign(state, emptyCollections());
   state.user = null;
-  renderParcels();
-  renderZones();
-  renderMissions();
-  renderInterventions();
-  renderMeasurements();
-  renderIncidents();
-  renderSensors();
-  renderUsers();
-  updateDashboard();
-  renderCurrentUser();
+  state.role = null;
+  renderParcels(); renderZones(); renderMissions(); renderInterventions(); renderMeasurements();
+  renderIncidents(); renderSensors(); renderUsers(); refreshMissionParcelOptions(); refreshZoneParcelOptions();
+  refreshInterventionZones(); refreshCultureOptions(); refreshMissionRobots(); refreshGaugeZones(); renderRecommendations();
+  renderRobotStrip(); renderRobotsPage([]); renderActivityFeed([]); renderMonthlyChart([]); renderHumidityChart([]);
+  renderSeuilsTable(); $("#seuilsHistoryRows")?.replaceChildren();
+  updateDashboard(); renderCurrentUser(); refreshRoleAccess();
+  ["parcelCount", "missionCount", "measurementCount", "incidentCount", "interventionTotal", "reportRobotCount"].forEach(id => { const el = $(`#${id}`); if (el) el.textContent = "—"; });
+}
+
+function openLoginDialog(message) {
+  delete loginForm.dataset.submitting;
+  loginForm.reset();
+  setLoginMessage(message || "");
+  if (!loginDialog.open) loginDialog.showModal();
+}
+
+// 401 d'un utilisateur connecté : jeton expiré ou révoqué (compte désactivé, etc.).
+let sessionExpiredHandled = false;
+function handleSessionExpired() {
+  if (sessionExpiredHandled) return;
+  sessionExpiredHandled = true;
+  clearAuthSession();
+  clearSessionState();
+  openLoginDialog("Session expirée, veuillez vous reconnecter.");
+  notify("Session expirée, veuillez vous reconnecter.");
 }
 
 $("#logoutBtn").addEventListener("click", () => {
   clearAuthSession();
   clearSessionState();
-  delete loginForm.dataset.submitting;
-  loginForm.reset();
-  loginDialog.showModal();
+  openLoginDialog("");
   notify("Vous avez été déconnecté.");
 });
 
-// Démarrage de l'application
+// Démarrage de l'application : états vides jusqu'au chargement des données serveur.
+const savedActivePage = state.activePage;
 renderParcels();
 renderZones();
 renderSensors();
@@ -1598,11 +1787,12 @@ if (getAuthToken()) {
       state.user = { nom: savedUser.nom, identifiant: savedUser.identifiant };
       renderCurrentUser();
       refreshRoleAccess();
+      if (canAccess(savedActivePage)) showPage(savedActivePage);
     }
-  } catch (e) { console.warn(e); }
-  loadApiData();
+  } catch { /* utilisateur mémorisé illisible : le serveur tranchera via le jeton */ }
+  loadApiData().catch(error => notify(`Synchronisation partielle : ${error.message}`));
 } else {
-  loginDialog.showModal();
+  openLoginDialog("");
 }
 
 // Préférences de l'interface
