@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interface frontend de démonstration ROBOAGRI-KIN — UCC">
+  <title>ROBOAGRI-KIN | UCC</title>
+  <link rel="stylesheet" href="style.css?v=20261104-2">
+  <script src="script.js?v=20261104-2" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#dashboard" aria-label="ROBOAGRI-KIN accueil">
+        <img class="brand-logo" src="agri-kin.jpeg" alt="Logo KIN AGRI TECH">
+        <span class="brand-copy"><strong class="app-name">ROBOAGRI-KIN</strong><small>UCC · Gestion agricole</small></span>
+      </a>
+      <div class="nav-caption">MENU PRINCIPAL</div>
+      <nav class="navigation" id="navigation" aria-label="Navigation principale">
+        <button class="nav-link active" data-page="dashboard">Tableau de bord</button>
+        <button class="nav-link" data-page="parcels" data-roles="Administrateur,Gestionnaire">Parcelles et cultures</button>
+        <button class="nav-link" data-page="zones" data-roles="Administrateur,Gestionnaire" type="button">Zones agricoles</button>
+        <button class="nav-link" data-page="missions">Missions</button>
+        <button class="nav-link" data-page="sensors" type="button">Capteurs</button>
+        <button class="nav-link" data-page="measurements">Mesures et recommandations</button>
+        <button class="nav-link" data-page="interventions">Irrigation et interventions</button>
+        <button class="nav-link" data-page="incidents">Incidents</button>
+        <button class="nav-link" data-page="reports">Rapports et statistiques</button>
+        <button class="nav-link" data-page="calibration" data-roles="Administrateur,Gestionnaire">Étalonnage et seuils</button>
+        <button class="nav-link" data-page="robot">Robots</button>
+        <button class="nav-link" data-page="users" data-roles="Administrateur">Utilisateurs</button>
+        <div class="nav-separator"></div>
+        <button class="nav-link" data-page="assistant">Assistant intelligent</button>
+        <button class="nav-link" data-page="settings">Paramètres</button>
+      </nav>
+      <div class="sidebar-footer"><span class="footer-line"></span><strong>UCC</strong><small><span class="institution-name">Université Catholique du Congo</span><br>Interface frontend · 2026</small></div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menuToggle" aria-label="Ouvrir le menu">☰</button>
+          <div><span class="eyebrow">ROBOAGRI-KIN / ESPACE DE GESTION</span><div class="breadcrumb" id="breadcrumb">Tableau de bord</div></div>
+        </div>
+        <div class="topbar-right">
+          <div class="current-user" id="currentUserLabel"><strong id="currentUserName">—</strong><small id="currentUserRole">—</small></div>
+          <button class="logout-button" id="logoutBtn" type="button">⏻ Déconnexion</button>
+          <span class="user-avatar" aria-hidden="true" id="currentUserAvatar">U</span>
+        </div>
+      </header>
+
+      <div class="page-container">
+        <section class="page active" id="page-dashboard">
+          <div class="page-heading"><div><p class="section-kicker">SYNTHÈSE</p><h1>Tableau de bord</h1><p class="page-description">Vue générale des activités agricoles et du fonctionnement du système.</p></div><span class="demo-label" id="dashboardModeLabel">Connexion en cours…</span></div>
+          <div class="robot-strip"><div class="robot-ident"><span class="robot-indicator" id="robotStripIndicator"></span><div><small>ROBOT ENREGISTRÉ</small><strong>ROBO-01</strong></div></div><div class="robot-detail"><span class="field-label">État du robot</span><strong class="status status-neutral" id="robotStripStatus">À vérifier</strong></div><div class="robot-detail"><span class="field-label">Dernière activité</span><strong id="robotStripActivity">03/11/2026 · 09:42</strong></div><div class="robot-detail"><span class="field-label">Équipement</span><strong id="robotStripCount">—</strong></div><button class="text-button" data-go="robot">Voir la fiche →</button></div>
+          <div class="metric-grid">
+            <article class="metric"><span class="metric-name">Parcelles actives</span><strong id="parcelCount">03</strong><small>Référentiel agricole</small></article>
+            <article class="metric"><span class="metric-name">Missions enregistrées</span><strong id="missionCount">03</strong><small>Historique local</small></article>
+            <article class="metric"><span class="metric-name">Mesures reçues</span><strong id="measurementCount">04</strong><small>Donnée en temps réel</small></article>
+            <article class="metric"><span class="metric-name">Incidents ouverts</span><strong id="incidentCount">01</strong><small>À examiner</small></article>
+          </div>
+          <div class="content-grid dashboard-grid">
+            <article class="panel chart-panel"><div class="panel-heading"><div><p class="section-kicker">SUIVI AGRONOMIQUE</p><h2>Évolution de l'indice d'humidité</h2><p class="panel-description" id="humidityChartSubtitle">Dernières mesures reçues</p></div><span class="plain-tag">Indice / 100</span></div>
+              <div class="chart-legend"><span><i class="legend-dot"></i>Indice mesuré</span><span><i class="legend-line"></i>Seuil inférieur : 30</span><span><i class="legend-line upper"></i>Seuil supérieur : 70</span></div>
+              <div class="line-chart-wrap"><svg class="line-chart" viewBox="0 0 760 310" role="img" aria-label="Évolution réelle de l'indice d'humidité sur les dernières mesures reçues, avec seuils de décision" id="humidityChart">
+                <defs><linearGradient id="humidityFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#3f8056" stop-opacity=".22"/><stop offset="100%" stop-color="#3f8056" stop-opacity=".015"/></linearGradient></defs>
+                <rect x="72" y="48" width="640" height="61" class="chart-zone-high"/><rect x="72" y="109" width="640" height="82" class="chart-zone-mid"/><rect x="72" y="191" width="640" height="61" class="chart-zone-low"/>
+                <g class="grid-lines"><line x1="72" y1="48" x2="712" y2="48"/><line x1="72" y1="109" x2="712" y2="109"/><line x1="72" y1="150" x2="712" y2="150"/><line x1="72" y1="191" x2="712" y2="191"/><line x1="72" y1="252" x2="712" y2="252"/></g>
+                <g class="chart-y-labels"><text x="58" y="52">100</text><text x="58" y="113">70</text><text x="58" y="154">50</text><text x="58" y="195">30</text><text x="58" y="256">0</text></g>
+                <line x1="72" y1="109" x2="712" y2="109" class="threshold-high"/><line x1="72" y1="191" x2="712" y2="191" class="threshold-low"/>
+                <path d="" class="chart-area-fill" id="humidityAreaFill"/>
+                <path d="" class="chart-area-line" id="humidityAreaLine"/>
+                <g class="chart-points" id="humidityPoints"></g><g class="chart-value-labels" id="humidityValueLabels"></g>
+                <g class="chart-x-labels" id="humidityXLabels"></g>
+                <text x="705" y="102" class="threshold-label" text-anchor="end">Seuil 70</text><text x="705" y="184" class="threshold-label" text-anchor="end">Seuil 30</text>
+                <text x="392" y="150" text-anchor="middle" id="humidityEmptyLabel" class="threshold-label" style="display:none">Aucune mesure disponible pour le moment</text>
+              </svg></div>
+              <p class="chart-footnote" id="humidityChartFootnote">L'indice de 0 à 100 est une échelle de décision. Il ne représente pas un pourcentage réel d'humidité.</p>
+            </article>
+            <article class="panel activity-panel"><div class="panel-heading"><div><p class="section-kicker">JOURNAL</p><h2>Activité récente</h2><p class="panel-description">Derniers événements de démonstration</p></div></div><ul class="activity-list" id="activityList"><li><span class="activity-time">09:42</span><div><strong>Mesure reçue</strong><small>Zone 02 · ROBO-01</small></div></li><li><span class="activity-time">08:15</span><div><strong>Mission terminée</strong><small>Parcelle A · ROBO-01</small></div></li><li><span class="activity-time">Hier</span><div><strong>Incident signalé</strong><small>Perte de connexion · ROBO-01</small></div></li><li><span class="activity-time">Hier</span><div><strong>Intervention enregistrée</strong><small>Zone 01</small></div></li></ul></article>
+          </div>
+        </section>
+
+        <section class="page" id="page-parcels" data-roles="Administrateur,Gestionnaire">
+          <div class="page-heading"><div><p class="section-kicker">RÉFÉRENTIEL</p><h1>Parcelles et cultures</h1><p class="page-description">Gestion des parcelles, des zones cultivées et des cultures.</p></div><button class="button button-primary" id="addParcelBtn">Ajouter une parcelle</button></div>
+          <article class="panel"><div class="table-toolbar"><input class="search-input" data-search="parcelTable" placeholder="Rechercher par code, parcelle ou culture…"><span class="plain-tag">Référentiel agricole</span></div><div class="table-scroll"><table id="parcelTable"><thead><tr><th>Code</th><th>Parcelle</th><th>Culture</th><th>Nombre de zones</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="parcelRows"></tbody></table></div></article>
+        </section>
+
+        <section class="page" id="page-missions">
+          <div class="page-heading"><div><p class="section-kicker">OPÉRATIONS</p><h1>Missions</h1><p class="page-description">Planification et suivi des déplacements du robot unique ROBO-01.</p></div><button class="button button-primary" id="planMissionBtn">Planifier une mission</button></div>
+          <div class="robot-note"><strong>Robot concerné : ROBO-01</strong><span>Une seule mission peut être exécutée à la fois par cet équipement.</span></div>
+          <article class="panel"><div class="table-toolbar"><input class="search-input" data-search="missionTable" placeholder="Rechercher une mission…"><span class="plain-tag">Historique des missions</span></div><div class="table-scroll"><table id="missionTable"><thead><tr><th>Référence</th><th>Robot</th><th>Parcours</th><th>Date</th><th>État</th><th>Action</th></tr></thead><tbody id="missionRows"></tbody></table></div></article>
+        </section>
+
+        <section class="page" id="page-measurements">
+          <div class="page-heading"><div><p class="section-kicker">DONNÉES AGRONOMIQUES</p><h1>Mesures et recommandations</h1><p class="page-description">Consultation des mesures reçues et des décisions associées.</p></div><span class="plain-tag">Indice d'humidité / 100</span></div>
+          <article class="panel measurement-chart-panel">
+            <div class="panel-heading"><div><p class="section-kicker">LECTURE DES MESURES</p><h2>Répartition des derniers indices</h2><p class="panel-description">Exemple de lecture des valeurs selon les seuils agronomiques</p></div><span class="plain-tag">Échelle 0–100</span></div>
+            <div class="measurement-chart-layout">
+              <div class="measurement-chart" role="img" aria-label="Répartition illustrative des indices d'humidité avec seuils à 30 et 70">
+                <div class="measurement-scale"><span>100</span><span>70</span><span>50</span><span>30</span><span>0</span></div>
+                <div class="measurement-track"><div class="measurement-band band-high"></div><div class="measurement-band band-middle"></div><div class="measurement-band band-low"></div><span id="measurementMarkers"></span></div>
+              </div>
+              <div class="measurement-legend"><div><i class="legend-swatch swatch-low"></i><span><strong>0 à 29</strong><small>Humidité insuffisante</small></span></div><div><i class="legend-swatch swatch-mid"></i><span><strong>30 à 70</strong><small>Zone intermédiaire</small></span></div><div><i class="legend-swatch swatch-high"></i><span><strong>71 à 100</strong><small>Humidité suffisante</small></span></div></div>
+            </div>
+            <p class="chart-footnote">Les repères sont illustratifs. Les décisions réelles dépendront des mesures valides enregistrées et des seuils confirmés après étalonnage.</p>
+          </article>
+          <article class="panel"><div class="table-toolbar"><input class="search-input" data-search="measurementTable" placeholder="Rechercher une mesure, une zone…"><span class="plain-tag">Mesures reçues du serveur</span></div><div class="table-scroll"><table id="measurementTable"><thead><tr><th>Référence</th><th>Zone</th><th>Date et heure</th><th>Indice</th><th>Validité</th><th>Décision</th></tr></thead><tbody id="measurementRows"></tbody></table></div></article>
+          <p class="information-note">Une recommandation d'irrigation n'entraîne jamais un arrosage automatique. L'opérateur réalise et enregistre l'intervention.</p>
+        </section>
+
+        <section class="page" id="page-interventions">
+          <div class="page-heading"><div><p class="section-kicker">SUIVI DES ACTIONS</p><h1>Irrigation et interventions</h1><p class="page-description">Suivi des opérations d’irrigation réellement réalisées et consignées par les opérateurs.</p></div><button class="button button-primary" id="addInterventionBtn" data-roles="Administrateur,Gestionnaire">Enregistrer une intervention</button></div>
+          <article class="panel"><div class="table-toolbar"><input class="search-input" data-search="interventionTable" placeholder="Rechercher une intervention…"><span class="plain-tag">Historique conservé</span></div><div class="table-scroll"><table id="interventionTable"><thead><tr><th>Référence</th><th>Zone</th><th>Opérateur</th><th>Durée</th><th>Volume</th><th>Statut</th><th>Action</th></tr></thead><tbody id="interventionRows"></tbody></table></div></article>
+          <p class="information-note">Une intervention enregistrée n'est pas modifiable ni supprimable depuis cette interface : elle reste définitivement consignée dans l'historique.</p>
+        </section>
+
+        <section class="page" id="page-incidents">
+          <div class="page-heading"><div><p class="section-kicker">SÉCURITÉ</p><h1>Incidents</h1><p class="page-description">Suivi des anomalies qui provoquent l'arrêt sécurisé de ROBO-01.</p></div><span class="plain-tag">Robot : ROBO-01</span></div>
+          <article class="panel"><div class="table-toolbar"><input class="search-input" data-search="incidentTable" placeholder="Rechercher un incident…"></div><div class="table-scroll"><table id="incidentTable"><thead><tr><th>Référence</th><th>Robot</th><th>Type</th><th>Date</th><th>État</th><th>Action</th></tr></thead><tbody id="incidentRows"></tbody></table></div></article>
+          <p class="information-note">Le redémarrage du robot exige une action explicite d'un utilisateur autorisé.</p>
+        </section>
+
+        <section class="page" id="page-reports">
+          <div class="page-heading"><div><p class="section-kicker">ANALYSE</p><h1>Rapports et statistiques</h1><p class="page-description">Lecture synthétique des activités et exportation des données.</p></div><div class="button-group"><select id="exportSelect" class="role-select" aria-label="Jeu de données à exporter"><option value="missions">Missions</option><option value="interventions">Interventions</option><option value="measurements">Mesures</option><option value="incidents">Incidents</option></select><button class="button button-secondary" id="printBtn">Imprimer</button><button class="button button-secondary" id="exportBtn">Exporter le tableau (CSV)</button><button class="button button-primary" id="exportServerBtn">Rapport consolidé (serveur)</button></div></div>
+          <div class="content-grid reports-grid"><article class="panel report-chart-panel"><div class="panel-heading"><div><p class="section-kicker">ACTIVITÉ DE ROBO-01</p><h2>Missions réalisées</h2><p class="panel-description">Nombre de missions terminées par mois</p></div><span class="plain-tag">Juin – Nov.</span></div>
+              <div class="bar-chart" role="img" aria-label="Graphique en barres des missions réalisées par mois" id="monthlyBarChart"><div class="bar-axis" id="monthlyBarAxis"><span>20</span><span>15</span><span>10</span><span>5</span><span>0</span></div><div class="bar-chart-area" id="monthlyBarArea"><div class="bar-grid"><i></i><i></i><i></i><i></i><i></i></div><div class="bar-column"><b style="height:35%"></b><strong>7</strong><span>Juin</span></div><div class="bar-column"><b style="height:52%"></b><strong>10</strong><span>Juil.</span></div><div class="bar-column"><b style="height:67%"></b><strong>13</strong><span>Août</span></div><div class="bar-column"><b style="height:48%"></b><strong>9</strong><span>Sept.</span></div><div class="bar-column"><b style="height:80%"></b><strong>16</strong><span>Oct.</span></div><div class="bar-column"><b style="height:61%"></b><strong>12</strong><span>Nov.</span></div></div></div><p class="chart-footnote" id="monthlyChartFootnote">Données fictives de démonstration, à remplacer par les missions réellement enregistrées.</p></article>
+            <article class="panel decision-chart-panel"><div class="panel-heading"><div><p class="section-kicker">LECTURE AGRONOMIQUE</p><h2>Décisions sur les mesures</h2><p class="panel-description">Répartition réelle des mesures valides reçues</p></div></div><div class="decision-chart-layout"><div class="decision-donut" id="decisionDonut" role="img" aria-label="Répartition des mesures valides par décision : insuffisante, intermédiaire, suffisante"><div><strong id="donutTotal">3</strong><span>mesures</span></div></div><div class="decision-legend"><div><i class="decision-dot decision-low"></i><span>Insuffisantes</span><strong id="decLow">1</strong></div><div><i class="decision-dot decision-mid"></i><span>Intermédiaires</span><strong id="decMid">1</strong></div><div><i class="decision-dot decision-high"></i><span>Suffisantes</span><strong id="decHigh">1</strong></div></div></div><p class="chart-footnote">Calculé en temps réel à partir des mesures valides enregistrées sur le serveur.</p></article>
+            <article class="panel report-summary"><div class="panel-heading"><div><p class="section-kicker">INDICATEUR</p><h2>Interventions enregistrées</h2><p class="panel-description">Total de l'historique local</p></div></div><strong class="report-number" id="interventionTotal">18</strong><span class="report-caption">interventions enregistrées</span><div class="summary-rule"></div><div class="summary-stat-row"><span>Robot concerné</span><strong>ROBO-01</strong></div><div class="summary-stat-row"><span>Suivi</span><strong>Irrigation</strong></div><p class="panel-description report-summary-note">Les rapports pourront être filtrés par période, parcelle, zone, mission et type d'événement.</p></article></div>
+        </section>
+
+        <section class="page" id="page-calibration" data-roles="Administrateur,Gestionnaire">
+          <div class="page-heading"><div><p class="section-kicker">PARAMÈTRES AGRONOMIQUES</p><h1>Étalonnage et seuils</h1><p class="page-description">Valeurs de référence et seuils de décision associés aux zones.</p></div><span class="plain-tag">Administrateur · Gestionnaire</span></div>
+          <div class="content-grid calibration-grid"><article class="panel"><div class="panel-heading"><div><p class="section-kicker">SEUILS INITIAUX</p><h2>Interprétation de l'indice</h2></div><span class="status status-neutral">À confirmer après étalonnage</span></div><div class="table-scroll"><table><thead><tr><th>Indice</th><th>Interprétation</th><th>Décision</th></tr></thead><tbody><tr><td>Inférieur à 30</td><td>Humidité insuffisante</td><td>Recommandation enregistrée</td></tr><tr><td>De 30 à 70</td><td>Zone intermédiaire</td><td>Aucune action</td></tr><tr><td>Supérieur à 70</td><td>Humidité suffisante</td><td>Aucune action</td></tr></tbody></table></div></article><article class="panel formula-panel"><p class="section-kicker">FORMULE DE CALCUL</p><h2>Indice d'humidité</h2><div class="formula">I = 100 × <span>(r − r<sub>sec</sub>)</span><br><span class="fraction-line">(r<sub>humide</sub> − r<sub>sec</sub>)</span></div><p class="panel-description">L'indice est une échelle de décision de 0 à 100. Il ne correspond pas directement à un pourcentage réel d'humidité.</p></article></div>
+          <article class="panel"><div class="panel-heading"><div><p class="section-kicker">RÉGLAGE PAR ZONE</p><h2>Seuils réels par zone</h2><p class="panel-description">Modification réservée à l'Administrateur. Chaque enregistrement est historisé dans le journal des seuils.</p></div></div><div class="table-scroll"><table id="seuilsTable"><thead><tr><th>Zone</th><th>Seuil bas (%)</th><th>Seuil haut (%)</th><th>Action</th></tr></thead><tbody id="seuilsRows"></tbody></table></div><p class="information-note" id="seuilsNote">Connectez-vous en tant qu'Administrateur pour modifier les seuils par zone.</p></article>
+          <article class="panel"><div class="panel-heading"><div><p class="section-kicker">TRAÇABILITÉ</p><h2>Journal des modifications</h2><p class="panel-description">Historique complet des changements de seuils, avec l'auteur et les anciennes/nouvelles valeurs.</p></div></div><div class="table-scroll"><table id="seuilsHistoryTable"><thead><tr><th>Zone</th><th>Auteur</th><th>Ancien seuil</th><th>Nouveau seuil</th><th>Date</th></tr></thead><tbody id="seuilsHistoryRows"></tbody></table></div></article>
+        </section>
+
+        <section class="page" id="page-users" data-roles="Administrateur">
+          <div class="page-heading"><div><p class="section-kicker">ADMINISTRATION</p><h1>Utilisateurs</h1><p class="page-description">Gestion des comptes, des rôles et des autorisations d'accès.</p></div></div>
+          <article class="panel users-panel"><div class="panel-heading"><div><p class="section-kicker">COMPTES</p><h2>Utilisateurs enregistrés</h2></div><button class="button button-primary" id="addUserBtn">Ajouter un utilisateur</button></div><div class="table-scroll"><table id="usersTable"><thead><tr><th>Identifiant</th><th>Nom affiché</th><th>Rôle</th><th>État</th></tr></thead><tbody id="usersRows"><tr><td>admin</td><td>Administrateur Système</td><td>Administrateur</td><td><span class="status status-ok">Actif</span></td></tr></tbody></table></div></article>
+        </section>
+
+
+        <section class="page" id="page-zones" data-roles="Administrateur,Gestionnaire">
+          <div class="page-heading"><div><p class="section-kicker">RÉFÉRENTIEL AGRICOLE</p><h1>Zones agricoles</h1><p class="page-description">Gestion des zones rattachées aux parcelles et suivi de leur statut.</p></div><button class="button button-primary" id="addZoneBtn" type="button">Ajouter une zone</button></div>
+          <article class="panel"><div class="table-toolbar"><input class="search-input" data-search="zoneTable" placeholder="Rechercher par code, zone ou parcelle…"><span class="plain-tag">Référentiel agricole</span></div><div class="table-scroll"><table id="zoneTable"><thead><tr><th>Code zone</th><th>Zone</th><th>Parcelle</th><th>Culture</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="zoneRows"></tbody></table></div><p class="information-note">Chaque zone est rattachée à une parcelle. Les missions et mesures doivent conserver cette association. La désactivation ne supprime pas l'historique.</p></article>
+        </section>
+
+        <section class="page" id="page-sensors" data-roles="Administrateur,Gestionnaire">
+          <div class="page-heading"><div><p class="section-kicker">ÉQUIPEMENT DE MESURE</p><h1>Capteurs</h1><p class="page-description">Inventaire et état des capteurs associés au robot ROBO-01.</p></div><button class="button button-primary" id="addSensorBtn" type="button">Enregistrer un capteur</button></div>
+          <div class="content-grid"><article class="panel"><div class="panel-heading"><div><p class="section-kicker">INVENTAIRE</p><h2>Capteurs enregistrés</h2></div></div><div class="table-toolbar"><input class="search-input" data-search="sensorTable" placeholder="Rechercher un capteur…"><span class="plain-tag">ROBO-01</span></div><div class="table-scroll"><table id="sensorTable"><thead><tr><th>Identifiant</th><th>Type</th><th>Équipement</th><th>État</th><th>Dernier signal</th><th>Action</th></tr></thead><tbody id="sensorRows"></tbody></table></div><p class="information-note">Les états affichés proviennent de l'inventaire réel du serveur. Les valeurs brutes d'humidité ne sont pas des pourcentages sans étalonnage.</p></article><article class="panel"><p class="section-kicker">SUIVI TECHNIQUE</p><h2>État de communication</h2><p class="panel-description">État déduit de l'inventaire des capteurs enregistrés sur le serveur.</p><div class="summary-rule"></div><div class="summary-stat-row"><span>Capteurs connectés</span><strong id="sensorsConnectedCount">—</strong></div><div class="summary-stat-row"><span>Transmission</span><strong id="sensorsTransmission">—</strong></div><div class="summary-stat-row"><span>Historique</span><strong id="sensorsHistoryNote">—</strong></div></article></div>
+        </section>
+
+        <section class="page" id="page-robot">
+          <div class="page-heading"><div><p class="section-kicker">ÉQUIPEMENT</p><h1>Robots</h1><p class="page-description">Fiche technique, état opérationnel et informations de communication de chaque robot enregistré.</p></div><span class="plain-tag" id="robotCountTag">Chargement…</span></div>
+          <div id="robotsList"></div>
+          <article class="panel"><p class="section-kicker">SÉCURITÉ</p><h2>Commandes et précautions</h2><p class="panel-description">Les commandes réelles seront activées uniquement après définition et sécurisation de l'API robot.</p><p class="information-note">Aucune commande de déplacement ou d'irrigation n'est envoyée depuis cette maquette. L'irrigation ne doit jamais être déclenchée automatiquement par l'IA.</p></article>
+        </section>
+
+        <section class="page" id="page-settings" data-roles="Administrateur">
+          <div class="page-heading"><div><p class="section-kicker">CONFIGURATION DE L'APPLICATION</p><h1>Paramètres</h1><p class="page-description">Informations générales, préférences d'affichage et configuration des services.</p></div><span class="plain-tag">Administrateur</span></div>
+          <div class="content-grid"><article class="panel"><p class="section-kicker">INFORMATIONS GÉNÉRALES</p><h2>Identité du système</h2><label class="settings-field">Nom de l'application<input id="settingAppName" value="ROBOAGRI-KIN" maxlength="80"></label><label class="settings-field">Établissement<input id="settingInstitution" value="Université Catholique du Congo" maxlength="120"></label><label class="settings-field">Version de l'interface<input value="Frontend de démonstration" disabled></label></article><article class="panel"><p class="section-kicker">PRÉFÉRENCES</p><h2>Préférences d'affichage</h2><label class="settings-check"><input id="settingCompact" type="checkbox"> Affichage compact des tableaux</label><p class="panel-description">Les confirmations des actions sensibles (suppression, annulation) restent obligatoires pour protéger l'historique.</p><div class="summary-rule"></div><p class="section-kicker">CONFIGURATION DES SERVICES</p><div class="summary-stat-row"><span>Mode des données</span><strong>API connectée (Axum)</strong></div><div class="summary-stat-row"><span>Base de données</span><strong>SQLite, connectée</strong></div><div class="summary-stat-row"><span>Robots</span><strong id="settingsRobotsStatus">—</strong></div><div class="summary-stat-row"><span>Service IA</span><strong>Non connecté</strong></div><div class="modal-actions"><button class="button button-primary" id="saveSettingsBtn" type="button">Enregistrer les préférences</button></div></article></div>
+          <p class="information-note">Cette page configure uniquement les préférences locales de l'interface. Les adresses serveur, secrets et identifiants techniques devront être gérés de façon sécurisée côté serveur, jamais stockés dans le navigateur.</p>
+        </section>
+
+        <section class="page" id="page-assistant">
+          <div class="page-heading"><div><p class="section-kicker">EXTENSION PROPOSÉE</p><h1>Assistant intelligent</h1><p class="page-description">Espace prévu pour faciliter la lecture des informations agricoles.</p></div><span class="plain-tag">Fonctionnalité à développer</span></div>
+          <article class="panel assistant-panel"><div class="assistant-heading"><span class="assistant-mark">IA</span><div><h2>Assistant ROBOAGRI-KIN</h2><p class="panel-description">Cette maquette présente l'emplacement de l'assistant. Aucun modèle d'intelligence artificielle n'est connecté.</p></div></div><div class="assistant-capabilities"><div><strong>Analyse des mesures</strong><p>Résumer les indices d'humidité disponibles.</p></div><div><strong>Repérage des anomalies</strong><p>Signaler les variations inhabituelles dans les données.</p></div><div><strong>Explication des recommandations</strong><p>Présenter les raisons d'une recommandation enregistrée.</p></div><div><strong>Synthèse des rapports</strong><p>Préparer une lecture courte des activités observées.</p></div></div><div class="assistant-notice">L'assistant ne commande jamais l'irrigation. Les décisions et interventions restent sous la responsabilité des utilisateurs autorisés.</div></article>
+        </section>
+      </div>
+      <footer class="main-footer"><span>ROBOAGRI-KIN · UCC</span><span id="footerConnectionStatus">Connecté au backend Axum (Mode API)</span></footer>
+    </main>
+  </div>
+
+  <dialog class="login-dialog" id="loginDialog" aria-labelledby="loginTitle">
+    <form id="loginForm" class="login-card">
+      <div class="login-brand"><img src="agri-kin.jpeg" alt="Logo KIN AGRI TECH"><div><strong>ROBOAGRI-KIN</strong><small>Université Catholique du Congo</small></div></div>
+      <p class="section-kicker">ESPACE DE GESTION AGRICOLE</p>
+      <h1 id="loginTitle">Connexion</h1>
+      <p class="login-intro">Accédez à l’interface connectée au backend Axum.</p>
+      <label>Nom d’utilisateur<input name="username" autocomplete="username" required placeholder="Ex. admin" value="admin"></label>
+      <label>Mot de passe<input name="password" type="password" autocomplete="current-password" required placeholder="Saisir un mot de passe" value="AdminPassword123!"></label>
+      <button class="button button-primary login-submit" type="submit">Se connecter</button>
+      <p class="login-disclaimer">Authentification JWT active via le backend Axum. Identifiants par défaut : <code>admin</code> / <code>AdminPassword123!</code></p>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog class="modal" id="userModal"><form id="userForm"><div class="modal-heading"><div><p class="section-kicker">ADMINISTRATION</p><h2>Ajouter un utilisateur</h2></div><button class="modal-close" type="button" data-modal-cancel aria-label="Fermer">×</button></div><label>Nom complet<input name="name" required maxlength="100" placeholder="Ex. Agronome Terrain"></label><label>Identifiant de connexion<input name="login" required minlength="3" maxlength="50" placeholder="Ex. agronome1"></label><label>Mot de passe<input name="password" type="password" required minlength="8" placeholder="Au moins 8 caractères"></label><label>Rôle système<select name="role" required><option value="gestionnaire">Gestionnaire (Agronome / Opérateur)</option><option value="administrateur">Administrateur</option></select></label><div class="modal-actions"><button class="button button-secondary" type="button" data-modal-cancel>Annuler</button><button class="button button-primary" type="submit">Créer l'utilisateur</button></div></form></dialog>
+
+  <dialog class="modal" id="zoneModal"><form id="zoneForm"><div class="modal-heading"><div><p class="section-kicker">RÉFÉRENTIEL AGRICOLE</p><h2>Ajouter une zone</h2></div><button class="modal-close" type="button" data-modal-cancel aria-label="Fermer">×</button></div><label>Parcelle<select name="parcelCode" id="zoneParcelSelect" required></select></label><label>Nom de la zone<input name="name" required maxlength="50" placeholder="Ex. Zone 04"></label><div class="modal-actions"><button class="button button-secondary" type="button" data-modal-cancel>Annuler</button><button class="button button-primary" type="submit">Enregistrer la zone</button></div></form></dialog>
+  <dialog class="modal" id="sensorModal"><form id="sensorForm"><div class="modal-heading"><div><p class="section-kicker">ÉQUIPEMENT DE MESURE</p><h2>Enregistrer un capteur</h2></div><button class="modal-close" type="button" data-modal-cancel aria-label="Fermer">×</button></div><label>Type de capteur<select name="type" required><option value="">Choisir un type</option><option>Humidité du sol</option><option>Distance / obstacle</option></select></label><label>Identifiant matériel<input name="hardwareId" required maxlength="40" placeholder="Ex. CAP-003"></label><p class="panel-description">Le capteur est enregistré dans l'inventaire du serveur. Cela ne le connecte pas physiquement au robot.</p><div class="modal-actions"><button class="button button-secondary" type="button" data-modal-cancel>Annuler</button><button class="button button-primary" type="submit">Enregistrer</button></div></form></dialog>
+  <dialog class="modal" id="parcelModal"><form id="parcelForm"><div class="modal-heading"><div><p class="section-kicker">RÉFÉRENTIEL</p><h2>Ajouter une parcelle</h2></div><button class="modal-close" type="button" data-modal-cancel aria-label="Fermer">×</button></div><label>Nom de la parcelle<input name="name" required maxlength="60" placeholder="Ex. Parcelle D"></label><label>Culture principale<input name="crop" required maxlength="50" placeholder="Ex. Maïs"></label><label>Nombre de zones<input name="zones" type="number" min="1" max="99" required placeholder="Ex. 3"></label><div class="modal-actions"><button class="button button-secondary" type="button" data-modal-cancel>Annuler</button><button class="button button-primary" id="saveParcelBtn" value="default">Enregistrer</button></div></form></dialog>
+  <dialog class="modal" id="missionModal"><form id="missionForm"><div class="modal-heading"><div><p class="section-kicker">PLANIFICATION</p><h2>Nouvelle mission</h2></div><button class="modal-close" type="button" data-modal-cancel aria-label="Fermer">×</button></div><label>Parcelle<select name="parcel" id="missionParcel" required></select></label><fieldset class="zone-picker"><legend>Zones à visiter (au moins 3)</legend><div id="missionZones" class="checkbox-grid"></div></fieldset><p class="panel-description">La mission sera enregistrée localement comme « En attente ». Elle ne sera pas envoyée au robot tant que le service de communication ne sera pas connecté.</p><div class="modal-actions"><button class="button button-secondary" type="button" data-modal-cancel>Annuler</button><button class="button button-primary" id="saveMissionBtn" value="default">Enregistrer la mission</button></div></form></dialog>
+  <dialog class="modal" id="interventionModal"><form id="interventionForm"><div class="modal-heading"><div><p class="section-kicker">SUIVI DES ACTIONS</p><h2>Enregistrer une intervention</h2></div><button class="modal-close" type="button" data-modal-cancel aria-label="Fermer">×</button></div><label>Zone concernée<select name="zone" id="interventionZone" required></select></label><label>Durée (minutes)<input name="duration" type="number" min="1" required placeholder="Ex. 15"></label><label>Volume utilisé (litres, facultatif)<input name="volume" type="number" min="0" step="0.1" placeholder="Ex. 20"></label><div class="modal-actions"><button class="button button-secondary" type="button" data-modal-cancel>Annuler</button><button class="button button-primary" id="saveInterventionBtn" value="default">Enregistrer</button></div></form></dialog>
+  <dialog class="modal" id="genericModal"><form method="dialog"><div class="modal-heading"><div><p class="section-kicker">ROBOAGRI-KIN</p><h2 id="genericModalTitle">Information</h2></div><button class="modal-close" value="cancel" aria-label="Fermer">×</button></div><p id="genericModalText" class="modal-message"></p><div class="modal-actions"><button class="button button-primary" value="cancel">Fermer</button></div></form></dialog>
+</body>
+</html>
