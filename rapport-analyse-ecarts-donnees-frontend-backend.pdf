@@ -1,0 +1,273 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 9 0 R /F2 10 0 R /F3 11 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 8031 >>
+stream
+q 0.5 w 0.8 0.85 0.82 RG 50.00 806.89 m 545.28 806.89 l S Q
+BT /F3 8 Tf 0.4 0.45 0.45 rg 50.00 811.89 Td (ROBOAGRI-KIN  |  Rapport d'Audit des Donnees et Ecarts Frontend / Backend) Tj ET
+q 0.5 w 0.85 0.88 0.86 RG 50.00 40 m 545.28 40 l S Q
+BT /F1 8 Tf 0.45 0.45 0.45 rg 50.00 28 Td (Universite Catholique du Congo - UCC  |  kin_agri_tech) Tj ET
+BT /F2 8 Tf 0.3 0.3 0.3 rg 490.28 28 Td (Page 1 / 3) Tj ET
+q 1.00 w 0.120 0.350 0.220 rg 50.00 784.89 4.00 32.00 re f Q
+BT /F2 18.00 Tf 0.080 0.250 0.150 rg 62.00 798.89 Td (RAPPORT D'AUDIT TECHNIQUE : ÉCARTS & DONNÉES) Tj ET
+BT /F3 10.00 Tf 0.400 0.450 0.450 rg 62.00 784.89 Td (ROBOAGRI-KIN   -   Conciliation Frontend \(HTML/JS\) et Backend \(Rust Axum\)) Tj ET
+q 1.00 w 0.850 0.750 0.550 RG 0.970 0.950 0.900 rg 50.00 691.89 495.28 60.00 re B Q
+q 1.00 w 0.800 0.550 0.200 rg 50.00 691.89 4.00 60.00 re f Q
+BT /F2 9.50 Tf 0.550 0.350 0.100 rg 64.00 739.89 Td (RÉSUMÉ DU MANDAT) Tj ET
+BT /F1 8.50 Tf 0.200 0.200 0.200 rg 64.00 725.89 Td (Ce rapport formalise l'analyse détaillée des données codées en dur \(hardcoded\) trouvées dans l'interface) Tj ET
+BT /F1 8.50 Tf 0.200 0.200 0.200 rg 64.00 713.89 Td (frontend, dresse la matrice bidirectionnelle des écarts avec le backend Axum, et apporte une clarification) Tj ET
+BT /F1 8.50 Tf 0.200 0.200 0.200 rg 64.00 701.89 Td (décisive sur le rôle de SQLx et le statut de la base de données de production.) Tj ET
+q 0.80 w 0.800 0.880 0.820 RG 0.930 0.960 0.940 rg 50.00 660.89 495.28 22.00 re B Q
+BT /F2 12.00 Tf 0.100 0.320 0.200 rg 58.00 665.89 Td (1. Contexte & Clarification sur la Base de Données) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 637.89 Td (Le projet RoboAgri-Kin a franchi l'étape de conciliation frontend-backend sans retour en arrière. Lors de la) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 624.89 Td (connexion en Mode API, les tableaux de l'interface qui affichaient auparavant des valeurs simulées \(trois) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 611.89 Td (parcelles démo, missions fictives, interventions codées en dur\) se sont légitimement vidés pour afficher 0) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 598.89 Td (enregistrement, reflétant fidèlement l'état initial du serveur.) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 581.89 Td (Clarification essentielle sur SQLx et SQLite : Le backend Rust \(kin_agri_tech\) utilise le pilote SQLx avec) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 568.89 Td (un moteur SQLite autonome \(en mémoire pour les 28 tests d'intégration, ou fichier local\) en guise de harnais) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 555.89 Td (d'intégration logique. Comme précisé, la base de données définitive de production n'a pas encore été reliée) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 542.89 Td (et ne sera pas construite par notre équipe. Le backend actuel sert de serveur applicatif découplé, prêt à) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 529.89 Td (être pointé vers le serveur de base de données final dès que celui-ci sera déployé par l'équipe) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 516.89 Td (d'infrastructure.) Tj ET
+q 0.80 w 0.800 0.880 0.820 RG 0.930 0.960 0.940 rg 50.00 486.89 495.28 22.00 re B Q
+BT /F2 12.00 Tf 0.100 0.320 0.200 rg 58.00 491.89 Td (2. Inventaire des Données Codées en Dur \(Hardcoded\) dans le Frontend) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 463.89 Td (L'inspection minutieuse de index.html et script.js a identifié plusieurs îlots de données statiques :) Tj ET
+q 1.00 w 0.100 0.250 0.180 RG 0.140 0.380 0.240 rg 50.00 426.89 495.28 20.00 re B Q
+BT /F2 8.50 Tf 1.000 1.000 1.000 rg 55.00 432.89 Td (Emplacement) Tj ET
+BT /F2 8.50 Tf 1.000 1.000 1.000 rg 165.00 432.89 Td (Élément Codé en Dur) Tj ET
+BT /F2 8.50 Tf 1.000 1.000 1.000 rg 295.00 432.89 Td (Description de l'État Fixe dans l'Interface) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 1.000 1.000 1.000 rg 50.00 398.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 415.89 Td (Onglet Dashboard) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 415.89 Td (Graphique SVG 7 jours) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 415.89 Td (7 points fixes \(35, 47, 38, 63, 55, 79, 69\), seuils 30 et 70) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 405.89 Td (tracés en dur dans le code vectoriel.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 0.970 0.980 0.970 rg 50.00 370.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 387.89 Td (Onglet Dashboard) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 387.89 Td (Bandeau Robot & Horodatage) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 387.89 Td (Horodatage d'activité fixe '03/11/2026 · 09:42', statut 'À) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 377.89 Td (vérifier' non actualisé.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 1.000 1.000 1.000 rg 50.00 342.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 359.89 Td (Onglet Dashboard) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 359.89 Td (Journal d'activité récente) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 359.89 Td (4 événements statiques dans le DOM \(Mesure Zone 02, Mission) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 349.89 Td (Parcelle A, Incident connexion\).) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 0.970 0.980 0.970 rg 50.00 314.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 331.89 Td (Onglet Rapports) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 331.89 Td (Graphique en barres \(Missions\)) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 331.89 Td (6 mois codés en dur dans le HTML : Juin \(7\), Juil \(10\), Août) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 321.89 Td (\(13\), Sept \(9\), Oct \(16\), Nov \(12\).) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 1.000 1.000 1.000 rg 50.00 286.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 303.89 Td (Onglet Rapports) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 303.89 Td (Indicateur d'interventions) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 303.89 Td (Chiffre '18' inscrit en dur dans le balisage avec label) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 293.89 Td ('ROBO-01 / Irrigation'.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 0.970 0.980 0.970 rg 50.00 258.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 275.89 Td (Onglet Étalonnage) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 275.89 Td (Tableau d'interprétation) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 275.89 Td (3 tranches fixes \(<30: Insuffisant, 30-70: Intermédiaire,) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 265.89 Td (>70: Suffisant\) et formule I=100*\(r-rsec\)/\(rhum-rsec\).) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 1.000 1.000 1.000 rg 50.00 230.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 247.89 Td (Onglet Capteurs) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 247.89 Td (Inventaire matériel) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 247.89 Td (Deux capteurs fictifs \(CAP-001 Humidité, CAP-002 Obstacle\) et) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 237.89 Td (statut transmission 'Non connectée'.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 0.970 0.980 0.970 rg 50.00 202.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 219.89 Td (Onglet Robot ROBO-01) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 219.89 Td (État opérationnel) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 219.89 Td (Batterie 'Non renseignée', Position 'Non renseignée', Dernier) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 209.89 Td (signal 'Non disponible'.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 1.000 1.000 1.000 rg 50.00 174.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 191.89 Td (Onglet Assistant) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 191.89 Td (Assistant IA) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 191.89 Td (Maquette 100% déclarative simulant 4 capacités d'analyse sans) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 295.00 181.89 Td (modèle ni moteur serveur.) Tj ET
+
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 9 0 R /F2 10 0 R /F3 11 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 9076 >>
+stream
+q 0.5 w 0.8 0.85 0.82 RG 50.00 806.89 m 545.28 806.89 l S Q
+BT /F3 8 Tf 0.4 0.45 0.45 rg 50.00 811.89 Td (ROBOAGRI-KIN  |  Rapport d'Audit des Donnees et Ecarts Frontend / Backend) Tj ET
+q 0.5 w 0.85 0.88 0.86 RG 50.00 40 m 545.28 40 l S Q
+BT /F1 8 Tf 0.45 0.45 0.45 rg 50.00 28 Td (Universite Catholique du Congo - UCC  |  kin_agri_tech) Tj ET
+BT /F2 8 Tf 0.3 0.3 0.3 rg 490.28 28 Td (Page 2 / 3) Tj ET
+q 0.80 w 0.800 0.880 0.820 RG 0.930 0.960 0.940 rg 50.00 773.89 495.28 22.00 re B Q
+BT /F2 12.00 Tf 0.100 0.320 0.200 rg 58.00 778.89 Td (3. Analyse Bidirectionnelle des Écarts \(Diff Analysis\)) Tj ET
+BT /F2 11.00 Tf 0.150 0.350 0.300 rg 50.00 742.89 Td (3.1. Ce que le Frontend possède que le Backend n'a pas) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 726.89 Td (Ces fonctionnalités sont prévues dans la maquette utilisateur mais ne disposent d'aucun endpoint ou table) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 713.89 Td (correspondante dans le backend :) Tj ET
+q 1.00 w 0.100 0.250 0.180 RG 0.140 0.380 0.240 rg 50.00 676.89 495.28 20.00 re B Q
+BT /F2 8.50 Tf 1.000 1.000 1.000 rg 55.00 682.89 Td (Concept Frontend) Tj ET
+BT /F2 8.50 Tf 1.000 1.000 1.000 rg 165.00 682.89 Td (Expression dans l'Interface) Tj ET
+BT /F2 8.50 Tf 1.000 1.000 1.000 rg 315.00 682.89 Td (Manque Côté Backend Axum) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 1.000 1.000 1.000 rg 50.00 648.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 665.89 Td (Missions Mensuelles) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 665.89 Td (Histogramme d'activité sur 6 mois) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 655.89 Td (\(Juin à Nov\)) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 315.00 665.89 Td (Aucun endpoint d'agrégation mensuelle \(GET) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 315.00 655.89 Td (/api/rapports/missions-mensuelles\).) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 0.970 0.980 0.970 rg 50.00 620.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 637.89 Td (Télémétrie Robot) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 637.89 Td (Indicateurs de batterie \(%\),) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 627.89 Td (coordonnées position, signal) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 315.00 637.89 Td (La table robots ne stocke que {id, nom, code_serie,) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 315.00 627.89 Td (actif}. Pas de télémétrie.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 1.000 1.000 1.000 rg 50.00 592.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 609.89 Td (Inventaire Capteurs) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 609.89 Td (Fiche technique des sondes) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 599.89 Td (matérielles \(CAP-001, etc.\)) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 315.00 609.89 Td (Aucune table capteurs. Le champ capteur_id dans mesures) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 315.00 599.89 Td (est un simple texte.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 0.970 0.980 0.970 rg 50.00 564.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 581.89 Td (Timeline Unifiée) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 581.89 Td (Fil chronologique des activités) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 571.89 Td (récentes sur le tableau de bord) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 315.00 581.89 Td (Pas d'endpoint /api/activites-recentes réalisant l'union) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 315.00 571.89 Td (des 4 tables métier.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 1.000 1.000 1.000 rg 50.00 536.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 553.89 Td (Variables Étalonnage) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 553.89 Td (Paramètres physiques de calibrage) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 543.89 Td (\(résistances r_sec, r_humide\)) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 315.00 553.89 Td (Le backend gère des seuils de décision \(0-100\), pas les) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 315.00 543.89 Td (résistances brutes.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 0.970 0.980 0.970 rg 50.00 508.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 525.89 Td (Assistant Intelligent) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 525.89 Td (Espace d'analyse et recommandations) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 515.89 Td (par IA générative) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 315.00 525.89 Td (Aucun modèle d'intelligence artificielle ni route) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 315.00 515.89 Td (d'inférence connectée.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 1.000 1.000 1.000 rg 50.00 480.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 497.89 Td (Préférences Locales) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 497.89 Td (Personnalisation nom établissement) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 487.89 Td (et affichage compact) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 315.00 497.89 Td (Stockage exclusif dans localStorage du navigateur, sans) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 315.00 487.89 Td (persistance serveur.) Tj ET
+BT /F2 11.00 Tf 0.150 0.350 0.300 rg 50.00 464.89 Td (3.2. Ce que le Backend possède que le Frontend n'exploite pas) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 448.89 Td (Le backend Rust dispose de mécanismes avancés et sécurisés qui ne sont pas encore reliés à des écrans de) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 435.89 Td (l'interface :) Tj ET
+q 1.00 w 0.100 0.250 0.180 RG 0.140 0.380 0.240 rg 50.00 398.89 495.28 20.00 re B Q
+BT /F2 8.50 Tf 1.000 1.000 1.000 rg 55.00 404.89 Td (Capacité Backend) Tj ET
+BT /F2 8.50 Tf 1.000 1.000 1.000 rg 165.00 404.89 Td (Règle Métier & Implémentation Rust) Tj ET
+BT /F2 8.50 Tf 1.000 1.000 1.000 rg 325.00 404.89 Td (État d'Exploitation Frontend) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 1.000 1.000 1.000 rg 50.00 370.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 387.89 Td (Anti-Doublons ESP32) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 387.89 Td (Contrat SQ12/SQ14/SQ16 sur le) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 377.89 Td (triptyque robot/boot/séquence) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 325.00 387.89 Td (L'interface ne permet pas de visualiser les séquences) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 325.00 377.89 Td (ni la qualité réseau.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 0.970 0.980 0.970 rg 50.00 342.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 359.89 Td (Audit des Seuils) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 359.89 Td (Table historique_seuils traçant chaque) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 349.89 Td (modification \(SQ09\)) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 325.00 359.89 Td (Aucun écran dans l'interface n'interroge GET) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 325.00 349.89 Td (/api/journal/seuils.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 1.000 1.000 1.000 rg 50.00 314.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 331.89 Td (Seuils par Zone) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 331.89 Td (Configuration dynamique par zone \(PUT) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 321.89 Td (/api/seuils/:zone_id\)) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 325.00 331.89 Td (L'UI présente une table statique 30/70 sans écran) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 325.00 321.89 Td (d'édition par zone.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 0.970 0.980 0.970 rg 50.00 286.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 303.89 Td (Export Serveur CSV) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 303.89 Td (Génération consolidée CSV/JSON via GET) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 293.89 Td (/api/rapports/export) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 325.00 303.89 Td (L'interface exporte les CSV via le DOM du navigateur) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 325.00 293.89 Td (au lieu du serveur.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 1.000 1.000 1.000 rg 50.00 258.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 275.89 Td (Étapes de Mission) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 275.89 Td (Suivi détaillé par zone \(table) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 265.89 Td (etapes_missions : validée/en cours\)) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 325.00 275.89 Td (L'UI n'affiche que le statut global de la mission sans) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 325.00 265.89 Td (progression par zone.) Tj ET
+q 0.50 w 0.850 0.880 0.860 RG 0.970 0.980 0.970 rg 50.00 230.89 495.28 28.00 re B Q
+BT /F2 8.00 Tf 0.150 0.150 0.150 rg 55.00 247.89 Td (Recommandations) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 247.89 Td (Table recommandations persistée lors) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 165.00 237.89 Td (des dépassements de seuils) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 325.00 247.89 Td (L'UI recalcule la décision en local au lieu) Tj ET
+BT /F1 8.00 Tf 0.150 0.150 0.150 rg 325.00 237.89 Td (d'interroger le moteur backend.) Tj ET
+
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 9 0 R /F2 10 0 R /F3 11 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 4157 >>
+stream
+q 0.5 w 0.8 0.85 0.82 RG 50.00 806.89 m 545.28 806.89 l S Q
+BT /F3 8 Tf 0.4 0.45 0.45 rg 50.00 811.89 Td (ROBOAGRI-KIN  |  Rapport d'Audit des Donnees et Ecarts Frontend / Backend) Tj ET
+q 0.5 w 0.85 0.88 0.86 RG 50.00 40 m 545.28 40 l S Q
+BT /F1 8 Tf 0.45 0.45 0.45 rg 50.00 28 Td (Universite Catholique du Congo - UCC  |  kin_agri_tech) Tj ET
+BT /F2 8 Tf 0.3 0.3 0.3 rg 490.28 28 Td (Page 3 / 3) Tj ET
+q 0.80 w 0.800 0.880 0.820 RG 0.930 0.960 0.940 rg 50.00 773.89 495.28 22.00 re B Q
+BT /F2 12.00 Tf 0.100 0.320 0.200 rg 58.00 778.89 Td (4. Recommandations Techniques d'Évolution) Tj ET
+BT /F2 11.00 Tf 0.150 0.350 0.300 rg 50.00 742.89 Td (4.1. Pour l'Interface Frontend) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 726.89 Td (1. Dynamisation du Graphique en Barres de l'onglet Rapports : Remplacer les styles CSS figés) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 713.89 Td (\(style='height:35%'\) par un calcul basé sur le nombre réel de missions retournées par l'API pour chaque) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 700.89 Td (mois.) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 683.89 Td (2. Dynamisation du Graphique SVG Hebdomadaire : Remplacer les coordonnées SVG en dur par un tracé calculé à) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 670.89 Td (partir de l'historique des mesures réelles \(state.measurements\).) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 653.89 Td (3. Écran d'Étalonnage Actif : Transformer le tableau statique 30/70 de l'onglet Étalonnage en formulaire) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 640.89 Td (interactif permettant à l'administrateur ou à l'agronome de mettre à jour les seuils de chaque zone via PUT) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 627.89 Td (/api/seuils/:zone_id.) Tj ET
+BT /F2 11.00 Tf 0.150 0.350 0.300 rg 50.00 602.89 Td (4.2. Pour le Backend Axum \(lors de la prochaine phase\)) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 586.89 Td (1. Ajouter l'agrégation mensuelle : Implémenter GET /api/rapports/missions-mensuelles effectuant un) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 573.89 Td (groupement SQL par mois pour alimenter directement l'histogramme de l'onglet Rapports.) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 556.89 Td (2. Enrichir l'entité Robot : Ajouter les colonnes niveau_batterie, derniere_position et force_signal à la) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 543.89 Td (table robots et les mettre à jour lors de l'appel du heartbeat.) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 526.89 Td (3. Table des Capteurs : Formaliser une table capteurs permettant d'administrer l'inventaire des sondes de) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 513.89 Td (mesure.) Tj ET
+q 0.80 w 0.800 0.880 0.820 RG 0.930 0.960 0.940 rg 50.00 483.89 495.28 22.00 re B Q
+BT /F2 12.00 Tf 0.100 0.320 0.200 rg 58.00 488.89 Td (5. Conclusion Générale) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 460.89 Td (La conciliation en Mode API a assaini l'interface en substituant aux données simulées du navigateur les) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 447.89 Td (données vérifiées du backend. Les tableaux affichant zéro enregistrement constituent la preuve formelle que) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 434.89 Td (la liaison avec la base de données locale fonctionne sans artifice. Les éléments restés codés en dur) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 421.89 Td (correspondent à des composants graphiques vectoriels \(SVG\) ou des statistiques historiques \(missions de juin) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 408.89 Td (à novembre\) qui n'ont pas encore d'équivalent en agrégation côté backend.) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 391.89 Td (Enfin, l'architecture Rust est strictement découplée : son moteur SQLx actuel a permis de valider 100% des) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 378.89 Td (règles métier et des tests d'intégration, et se tient prêt à être connecté sans heurts à la base de données) Tj ET
+BT /F1 9.50 Tf 0.150 0.150 0.150 rg 50.00 365.89 Td (institutionnelle dès que l'infrastructure sera mise à disposition.) Tj ET
+
+endstream
+endobj
+9 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+10 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+11 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000133 00000 n 
+0000000287 00000 n 
+0000008370 00000 n 
+0000008524 00000 n 
+0000017652 00000 n 
+0000017806 00000 n 
+0000022015 00000 n 
+0000022112 00000 n 
+0000022215 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R >>
+startxref
+22321
+%%EOF

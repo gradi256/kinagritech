@@ -1,0 +1,125 @@
+use crate::config::Config;
+use crate::error::AppError;
+use crate::models::user::Role;
+use crate::security::jwt::{verify_jwt, Claims};
+use axum::{
+    extract::FromRequestParts,
+    http::{header::AUTHORIZATION, request::Parts},
+};
+
+pub trait HasConfig {
+    fn config(&self) -> &Config;
+}
+
+/// Utilisateur authentifié via JWT
+#[derive(Debug, Clone)]
+pub struct AuthenticatedUser(pub Claims);
+
+impl<S> FromRequestParts<S> for AuthenticatedUser
+where
+    S: HasConfig + Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let auth_header = parts
+            .headers
+            .get(AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .ok_or_else(|| {
+                AppError::Unauthorized("En-tête 'Authorization' manquant ou invalide.".into())
+            })?;
+
+        let token = auth_header
+            .strip_prefix("Bearer ")
+            .map(|t| t.trim())
+            .ok_or_else(|| {
+                AppError::Unauthorized(
+                    "Format d'autorisation invalide. Format attendu : 'Bearer <token>'.".into(),
+                )
+            })?;
+
+        let claims = verify_jwt(token, &state.config().jwt_secret)?;
+        Ok(AuthenticatedUser(claims))
+    }
+}
+
+/// Utilisateur avec privilèges d'administrateur
+/// Bloque l'accès aux utilisateurs gestionnaires ou non authentifiés
+#[derive(Debug, Clone)]
+pub struct AdminUser(pub Claims);
+
+impl<S> FromRequestParts<S> for AdminUser
+where
+    S: HasConfig + Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let AuthenticatedUser(claims) =
+            AuthenticatedUser::from_request_parts(parts, state).await?;
+
+        if claims.role != Role::ADMINISTRATEUR {
+            tracing::warn!(
+                user_id = claims.user_id,
+                identifiant = %claims.identifiant_connexion,
+                role = %claims.role,
+                "Tentative d'accès non autorisée à une ressource d'administration."
+            );
+            return Err(AppError::Forbidden(
+                "Accès refusé : Cette action est strictement réservée aux administrateurs."
+                    .to_string(),
+            ));
+        }
+
+        Ok(AdminUser(claims))
+    }
+}
+
+/// En-tête sécurisé du robot ESP32 (SQ12)
+/// Vérifie la présence et la validité de la clé secrète via l'en-tête 'X-Robot-Key' ou 'Authorization: Bearer <clé>'
+#[derive(Debug, Clone)]
+pub struct RobotToken(pub String);
+
+impl<S> FromRequestParts<S> for RobotToken
+where
+    S: HasConfig + Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let expected_key = &state.config().robot_secret_key;
+
+        // 1. Essai avec en-tête dédié 'X-Robot-Key' ou 'X-Robot-Secret'
+        if let Some(key_header) = parts
+            .headers
+            .get("X-Robot-Key")
+            .or_else(|| parts.headers.get("X-Robot-Secret"))
+            .and_then(|v| v.to_str().ok())
+        {
+            if key_header.trim() == expected_key {
+                return Ok(RobotToken(key_header.trim().to_string()));
+            } else {
+                tracing::warn!("Tentative d'accès robot avec une clé secrète invalide.");
+                return Err(AppError::Unauthorized(
+                    "Clé secrète robot ('X-Robot-Key') invalide.".into(),
+                ));
+            }
+        }
+
+        // 2. Essai avec en-tête standard 'Authorization: Bearer <clé>'
+        if let Some(auth_header) = parts
+            .headers
+            .get(AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            && let Some(bearer_key) = auth_header.strip_prefix("Bearer ")
+                && bearer_key.trim() == expected_key {
+                    return Ok(RobotToken(bearer_key.trim().to_string()));
+                }
+
+        tracing::warn!("Requête robot sans clé secrète d'authentification.");
+        Err(AppError::Unauthorized(
+            "Accès refusé : En-tête de clé secrète robot manquant ('X-Robot-Key').".into(),
+        ))
+    }
+}
