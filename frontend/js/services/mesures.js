@@ -1,6 +1,6 @@
 // Module 4 du backend : mesures reçues du robot (src/routes/mesures.rs).
-import { apiRequest } from "../noyau/api.js?v=20261112-3";
-import { formatDateTime, parseServerDate } from "../noyau/dates.js?v=20261112-3";
+import { apiRequest } from "../noyau/api.js?v=20261113-1";
+import { formatDateTime, parseServerDate } from "../noyau/dates.js?v=20261113-1";
 
 export const listMeasurements = async () => {
   const mesures = await apiRequest("/mesures");

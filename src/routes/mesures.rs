@@ -111,9 +111,10 @@ pub async fn receive_robot_event_handler(
         INSERT INTO mesures (
             version_schema, type_evenement, robot_id, boot_id, numero_sequence,
             mission_id, etape_id, zone_id, capteur_id, valeur_brute, indice_relatif,
-            statut, horodatage
+            statut, horodatage, capteur_ref
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                (SELECT id FROM capteurs WHERE code = TRIM(?)))
         "#,
     )
     .bind(&payload.version_schema)
@@ -129,6 +130,8 @@ pub async fn receive_robot_event_handler(
     .bind(payload.indice_relatif)
     .bind(&payload.statut)
     .bind(&payload.horodatage)
+    // Rattachement au capteur d'inventaire dont le code correspond au texte reçu (NULL sinon).
+    .bind(&payload.capteur_id)
     .execute(&mut *tx)
     .await?;
 
@@ -263,10 +266,12 @@ pub async fn list_mesures_handler(
         SELECT m.id, m.version_schema, m.type_evenement, m.robot_id, m.boot_id, m.numero_sequence,
                m.mission_id, m.etape_id, m.zone_id, m.capteur_id, m.valeur_brute, m.indice_relatif,
                m.statut, m.horodatage,
-               z.nom AS zone_nom, p.nom AS parcelle_nom
+               z.nom AS zone_nom, p.nom AS parcelle_nom,
+               m.capteur_ref, c.code AS capteur_code, c.libelle AS capteur_libelle
         FROM mesures m
         JOIN zones z ON m.zone_id = z.id
         JOIN parcelles p ON z.parcelle_id = p.id
+        LEFT JOIN capteurs c ON c.id = m.capteur_ref
         WHERE 1=1
         "#,
     );

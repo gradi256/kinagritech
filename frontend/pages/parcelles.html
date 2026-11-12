@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Interface de gestion agricole ROBOAGRI-KIN — UCC">
   <title>Parcelles et cultures · ROBOAGRI-KIN | UCC</title>
-  <link rel="stylesheet" href="../css/base.css?v=20261112-3">
-  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261112-3">
-  <link rel="stylesheet" href="../css/composants.css?v=20261112-3">
-  <link rel="stylesheet" href="../css/pages/parcelles.css?v=20261112-3">
-  <script type="module" src="../js/pages/parcelles.js?v=20261112-3"></script>
+  <link rel="stylesheet" href="../css/base.css?v=20261113-1">
+  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261113-1">
+  <link rel="stylesheet" href="../css/composants.css?v=20261113-1">
+  <link rel="stylesheet" href="../css/pages/parcelles.css?v=20261113-1">
+  <script type="module" src="../js/pages/parcelles.js?v=20261113-1"></script>
 </head>
 <body data-page="parcelles" data-garde="en-cours">
   <!-- Barre latérale, barre haute et pied de page injectés par js/noyau/gabarit.js après la garde d'accès. -->
@@ -24,5 +24,6 @@
   </main>
 
   <dialog class="modal" id="parcelModal"><form id="parcelForm"><div class="modal-heading"><div><p class="section-kicker">RÉFÉRENTIEL</p><h2>Ajouter une parcelle</h2></div><button class="modal-close" type="button" data-modal-cancel aria-label="Fermer">×</button></div><label>Nom de la parcelle<input name="name" required maxlength="60" placeholder="Ex. Parcelle D"></label><label>Localisation<input name="localisation" required maxlength="120" placeholder="Ex. Kimwenza, bloc nord"></label><label>Culture des zones créées<input name="crop" required maxlength="100" list="cultureOptions" placeholder="Choisir ou saisir une culture"></label><datalist id="cultureOptions"></datalist><p class="panel-description">Une culture existante est réutilisée ; un nom nouveau crée la culture sur le serveur.</p><label>Nombre de zones à créer<input name="zones" type="number" min="1" max="99" required placeholder="Ex. 3"></label><div class="modal-actions"><button class="button button-secondary" type="button" data-modal-cancel>Annuler</button><button class="button button-primary" id="saveParcelBtn" value="default">Enregistrer</button></div></form></dialog>
+  <dialog class="modal" id="parcelEditModal"><form id="parcelEditForm" novalidate><div class="modal-heading"><div><p class="section-kicker">RÉFÉRENTIEL</p><h2>Modifier la parcelle</h2></div><button class="modal-close" type="button" data-modal-cancel aria-label="Fermer">×</button></div><p class="modal-message" id="parcelEditCode"></p><label>Nom de la parcelle<input name="name" required minlength="2" maxlength="100"></label><label>Localisation<input name="localisation" required maxlength="120"></label><div class="modal-actions"><button class="button button-secondary" type="button" data-modal-cancel>Annuler</button><button class="button button-primary" type="submit">Enregistrer les modifications</button></div></form></dialog>
 </body>
 </html>

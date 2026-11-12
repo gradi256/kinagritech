@@ -1,10 +1,10 @@
 // Page d'accueil publique : présentation, connexion et demande de compte (aucune donnée protégée).
 // Avec une session valide, redirection vers le tableau de bord.
-import { URL_TABLEAU_DE_BORD, lireMessageTransmis, sessionValide, setAuthSession, transmettreMessage } from "../noyau/session.js?v=20261112-3";
-import { appliquerPreferences } from "../noyau/gabarit.js?v=20261112-3";
-import { $, $$, notify } from "../noyau/dom.js?v=20261112-3";
-import { login, requestAccount } from "../services/authentification.js?v=20261112-3";
-import { etatService } from "../services/supervision.js?v=20261112-3";
+import { URL_TABLEAU_DE_BORD, lireMessageTransmis, sessionValide, setAuthSession, transmettreMessage } from "../noyau/session.js?v=20261113-1";
+import { appliquerPreferences } from "../noyau/gabarit.js?v=20261113-1";
+import { $, $$, activerAffichageMotsDePasse, notify } from "../noyau/dom.js?v=20261113-1";
+import { login, requestAccount } from "../services/authentification.js?v=20261113-1";
+import { etatService } from "../services/supervision.js?v=20261113-1";
 
 const landing = $("#accueil");
 const loginForm = $("#loginForm");
@@ -119,6 +119,7 @@ if (sessionValide()) {
   window.location.replace(URL_TABLEAU_DE_BORD);
 } else {
   appliquerPreferences();
+  activerAffichageMotsDePasse();
   brancherEcouteurs();
   delete document.body.dataset.garde;
   const message = lireMessageTransmis();

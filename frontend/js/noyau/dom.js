@@ -88,3 +88,46 @@ export function telecharger(blob, filename) {
   const url = URL.createObjectURL(blob); const link = document.createElement("a");
   link.href = url; link.download = filename; document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
 }
+
+// Bouton « œil » d'affichage du mot de passe, placé dans le champ sans en changer la taille.
+// Vrai <button> (accessible au clavier) ; libellé et état exposés par aria-label / aria-pressed.
+const SVG_NS = "http://www.w3.org/2000/svg";
+function iconeOeil() {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
+  const oeil = document.createElementNS(SVG_NS, "path");
+  oeil.setAttribute("d", "M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z");
+  const pupille = document.createElementNS(SVG_NS, "circle");
+  pupille.setAttribute("cx", "12"); pupille.setAttribute("cy", "12"); pupille.setAttribute("r", "3.2");
+  const barre = document.createElementNS(SVG_NS, "path");
+  barre.setAttribute("d", "M3 3l18 18"); barre.setAttribute("class", "password-toggle-slash");
+  svg.append(oeil, pupille, barre);
+  return svg;
+}
+
+export function ajouterAffichageMotDePasse(input) {
+  if (!input || input.dataset.affichageMdp) return;
+  input.dataset.affichageMdp = "1";
+  const conteneur = el("span", { className: "password-field" });
+  input.replaceWith(conteneur);
+  const bouton = el("button", { type: "button", className: "password-toggle", "aria-label": "Afficher le mot de passe", "aria-pressed": "false" }, iconeOeil());
+  const masquer = () => {
+    input.type = "password";
+    bouton.setAttribute("aria-pressed", "false");
+    bouton.setAttribute("aria-label", "Afficher le mot de passe");
+  };
+  bouton.addEventListener("click", () => {
+    if (input.type !== "password") { masquer(); return; }
+    input.type = "text";
+    bouton.setAttribute("aria-pressed", "true");
+    bouton.setAttribute("aria-label", "Masquer le mot de passe");
+  });
+  // Après réinitialisation du formulaire, le mot de passe est de nouveau masqué.
+  input.form?.addEventListener("reset", masquer);
+  conteneur.append(input, bouton);
+}
+
+// Ajoute le bouton d'affichage à tous les champs mot de passe de `root`.
+export function activerAffichageMotsDePasse(root = document) {
+  $$("input[type=password]", root).forEach(ajouterAffichageMotDePasse);
+}

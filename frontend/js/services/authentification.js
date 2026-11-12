@@ -1,5 +1,5 @@
 // Module 1 du backend : authentification, demandes de compte et utilisateurs (src/routes/auth.rs, users.rs).
-import { apiRequest } from "../noyau/api.js?v=20261112-3";
+import { apiRequest } from "../noyau/api.js?v=20261113-1";
 
 export const login = async (username, password) => apiRequest("/auth/login", {
   method: "POST",

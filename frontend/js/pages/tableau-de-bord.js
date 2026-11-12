@@ -1,19 +1,17 @@
 // Page Tableau de bord : bandeau robot, indicateurs de synthèse, courbe d'humidité, activité récente.
-import { TOUS_LES_ROLES, exigerSession } from "../noyau/session.js?v=20261112-3";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261112-3";
-import { safe } from "../noyau/api.js?v=20261112-3";
-import { $, notify } from "../noyau/dom.js?v=20261112-3";
-import { formatDateTime, parseServerDate } from "../noyau/dates.js?v=20261112-3";
-import { listRobots } from "../services/missions.js?v=20261112-3";
-import { getDashboard, getHumidityHistory, getRecentActivities } from "../services/supervision.js?v=20261112-3";
+import { TOUS_LES_ROLES, exigerSession } from "../noyau/session.js?v=20261113-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
+import { safe } from "../noyau/api.js?v=20261113-1";
+import { $, notify } from "../noyau/dom.js?v=20261113-1";
+import { formatDateTime, parseServerDate } from "../noyau/dates.js?v=20261113-1";
+import { listRobots } from "../services/missions.js?v=20261113-1";
+import { getDashboard, getHumidityHistory, getRecentActivities } from "../services/supervision.js?v=20261113-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
 const session = exigerSession({ roles: TOUS_LES_ROLES });
 
 // Bandeau du tableau de bord : robot réel (connecté en priorité), d'après GET /api/robots.
 function renderRobotStrip(robots) {
-  const label = $("#dashboardModeLabel");
-  if (label) label.textContent = session.role ? "Connecté à l'API Axum" : "Non connecté";
   const robot = robots.find(r => r.connecte) || robots.find(r => r.actif) || robots[0];
   const nameEl = $("#robotStripName"); const statusEl = $("#robotStripStatus");
   const activityEl = $("#robotStripActivity"); const countEl = $("#robotStripCount"); const indicator = $("#robotStripIndicator");
@@ -138,7 +136,15 @@ async function charger() {
   terminerChargement();
 }
 
+// Titre de bienvenue : nom de l'utilisateur connecté, issu de la session (textContent).
+function afficherBienvenue() {
+  const titre = $("#dashboardGreeting");
+  const nom = session.utilisateur?.nom?.trim();
+  if (titre) titre.textContent = nom ? `Bonjour, ${nom}` : "Bonjour";
+}
+
 if (session) {
   construireGabarit(session);
+  afficherBienvenue();
   charger().catch(error => notify(`Synchronisation partielle : ${error.message}`));
 }

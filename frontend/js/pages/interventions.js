@@ -1,12 +1,12 @@
 // Page Irrigation et interventions : historique, enregistrement (SQ13) et annulation motivée.
-import { ROLES, TOUS_LES_ROLES, currentUserIdFromToken, exigerSession, roleCourant } from "../noyau/session.js?v=20261112-3";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261112-3";
-import { safe } from "../noyau/api.js?v=20261112-3";
-import { $, actionButton, activerRecherche, emptyRow, notify, remplirSelect } from "../noyau/dom.js?v=20261112-3";
-import { annulationSecurisee, askText, openInformation } from "../noyau/dialogues.js?v=20261112-3";
-import { listZones, zoneLabel } from "../services/agriculture.js?v=20261112-3";
-import { cancelIntervention, createIntervention, listInterventions } from "../services/irrigation.js?v=20261112-3";
-import { ligneIntervention } from "./tableaux-communs.js?v=20261112-3";
+import { ROLES, TOUS_LES_ROLES, currentUserIdFromToken, exigerSession, roleCourant } from "../noyau/session.js?v=20261113-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
+import { safe } from "../noyau/api.js?v=20261113-1";
+import { $, actionButton, activerRecherche, emptyRow, notify, remplirSelect } from "../noyau/dom.js?v=20261113-1";
+import { annulationSecurisee, askText, openInformation } from "../noyau/dialogues.js?v=20261113-1";
+import { listZones, zoneLabel } from "../services/agriculture.js?v=20261113-1";
+import { cancelIntervention, createIntervention, listInterventions } from "../services/irrigation.js?v=20261113-1";
+import { ligneIntervention } from "./tableaux-communs.js?v=20261113-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
 const ROLES_PAGE = TOUS_LES_ROLES;

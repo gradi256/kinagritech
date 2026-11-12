@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Interface de gestion agricole ROBOAGRI-KIN — UCC">
   <title>Mesures et recommandations · ROBOAGRI-KIN | UCC</title>
-  <link rel="stylesheet" href="../css/base.css?v=20261112-3">
-  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261112-3">
-  <link rel="stylesheet" href="../css/composants.css?v=20261112-3">
-  <link rel="stylesheet" href="../css/pages/mesures.css?v=20261112-3">
-  <script type="module" src="../js/pages/mesures.js?v=20261112-3"></script>
+  <link rel="stylesheet" href="../css/base.css?v=20261113-1">
+  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261113-1">
+  <link rel="stylesheet" href="../css/composants.css?v=20261113-1">
+  <link rel="stylesheet" href="../css/pages/mesures.css?v=20261113-1">
+  <script type="module" src="../js/pages/mesures.js?v=20261113-1"></script>
 </head>
 <body data-page="mesures" data-garde="en-cours">
   <!-- Barre latérale, barre haute et pied de page injectés par js/noyau/gabarit.js après la garde d'accès. -->
@@ -32,6 +32,7 @@
           <article class="panel"><div class="panel-heading"><div><p class="section-kicker">DÉCISION HUMAINE</p><h2>Recommandations en attente</h2><p class="panel-description">Valider ne déclenche aucun arrosage ; l'intervention réelle s'enregistre dans Irrigation et interventions.</p></div></div><div class="table-scroll"><table id="pendingRecoTable"><thead><tr><th>Référence</th><th>Zone</th><th>Mesure</th><th>Date de la mesure</th><th>Action</th></tr></thead><tbody id="pendingRecoRows"></tbody></table></div></article>
           <article class="panel"><div class="panel-heading"><div><p class="section-kicker">TRAÇABILITÉ</p><h2>Décisions passées</h2><p class="panel-description">Auteur, date et commentaire de chaque validation ou rejet.</p></div></div><div class="table-scroll"><table id="decidedRecoTable"><thead><tr><th>Référence</th><th>Zone</th><th>Décision</th><th>Auteur</th><th>Date</th><th>Commentaire</th></tr></thead><tbody id="decidedRecoRows"></tbody></table></div></article>
           <article class="panel"><div class="table-toolbar"><input class="search-input" data-search="measurementTable" placeholder="Rechercher une mesure, une zone…"><span class="plain-tag">Mesures reçues du serveur</span></div><div class="table-scroll"><table id="measurementTable"><thead><tr><th>Référence</th><th>Zone</th><th>Date et heure</th><th>Indice</th><th>Validité</th><th>Lecture selon les seuils de la zone</th></tr></thead><tbody id="measurementRows"></tbody></table></div></article>
+          <article class="panel measurement-flow-panel" aria-labelledby="measurementFlowTitle"><div class="panel-heading"><div><p class="section-kicker">SCHÉMA DE LA PRISE DE MESURE</p><h2 id="measurementFlowTitle">Comment une mesure est prise</h2><p class="panel-description">Du passage du robot dans une zone jusqu'à la décision humaine, selon les règles appliquées par le serveur.</p></div></div><div id="measurementFlow" class="measurement-flow"></div></article>
           <p class="information-note">Une recommandation d'irrigation n'entraîne jamais un arrosage automatique. Une mesure invalide ne produit aucune recommandation. L'opérateur réalise et enregistre l'intervention.</p>
         </section>
     </div>

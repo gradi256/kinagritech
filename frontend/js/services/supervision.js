@@ -1,9 +1,9 @@
 // Module 6 du backend : synthèse, historiques, missions mensuelles, activités, journal des incidents, export
 // (src/routes/rapports.rs). Contient aussi l'état du service (GET /api/health, route publique hors module).
-import { apiRequest } from "../noyau/api.js?v=20261112-3";
-import { apiBase } from "../noyau/config.js?v=20261112-3";
-import { formatDateTime } from "../noyau/dates.js?v=20261112-3";
-import { getAuthToken } from "../noyau/session.js?v=20261112-3";
+import { apiRequest } from "../noyau/api.js?v=20261113-1";
+import { apiBase } from "../noyau/config.js?v=20261113-1";
+import { formatDateTime } from "../noyau/dates.js?v=20261113-1";
+import { getAuthToken } from "../noyau/session.js?v=20261113-1";
 
 export const incidentTypeLabel = type => {
   if (!type) return "Incident";

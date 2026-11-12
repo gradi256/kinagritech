@@ -376,10 +376,31 @@ const PHASE2_COLUMNS: &[(&str, &str, &str)] = &[
     ("arrosages_manuels", "annule_le", "DATETIME"),
 ];
 
-/// Ajoute, de façon idempotente, les colonnes de la phase 2 aux bases créées avant
-/// celle-ci (`CREATE TABLE IF NOT EXISTS` n'ajoute jamais de colonne à une table existante).
+/// Colonnes ajoutées en phase 5 : capteurs détaillés et rattachement d'une mesure à son
+/// capteur d'inventaire (voir `orchestration/schema-prise-de-mesure.md`). Toutes nullables et
+/// sans valeur par défaut, comme l'exige `ALTER TABLE ADD COLUMN` pour une clé étrangère.
+const PHASE5_COLUMNS: &[(&str, &str, &str)] = &[
+    ("capteurs", "libelle", "TEXT"),
+    ("capteurs", "modele", "TEXT"),
+    ("capteurs", "fabricant", "TEXT"),
+    ("capteurs", "numero_serie", "TEXT"),
+    ("capteurs", "unite_mesure", "TEXT"),
+    ("capteurs", "plage_min", "REAL"),
+    ("capteurs", "plage_max", "REAL"),
+    ("capteurs", "precision_mesure", "REAL"),
+    ("capteurs", "date_installation", "TEXT"),
+    ("capteurs", "date_dernier_etalonnage", "TEXT"),
+    ("capteurs", "zone_id", "INTEGER REFERENCES zones(id)"),
+    ("capteurs", "remarques", "TEXT"),
+    ("capteurs", "mis_a_jour_le", "DATETIME"),
+    ("mesures", "capteur_ref", "INTEGER REFERENCES capteurs(id)"),
+];
+
+/// Ajoute, de façon idempotente, les colonnes des phases 2 et 5 aux bases créées avant
+/// celles-ci (`CREATE TABLE IF NOT EXISTS` n'ajoute jamais de colonne à une table existante),
+/// puis rattache les mesures encore non rattachées à leur capteur d'inventaire.
 async fn migrate_schema(pool: &DbPool) -> Result<(), AppError> {
-    for (table, colonne, definition) in PHASE2_COLUMNS {
+    for (table, colonne, definition) in PHASE2_COLUMNS.iter().chain(PHASE5_COLUMNS) {
         // `table` provient de la constante ci-dessus : aucune donnée externe n'est interpolée.
         let existantes: Vec<(String,)> =
             sqlx::query_as(&format!("SELECT name FROM pragma_table_info('{table}')"))
@@ -402,6 +423,33 @@ async fn migrate_schema(pool: &DbPool) -> Result<(), AppError> {
             table = *table,
             colonne = *colonne,
             "Migration : colonne ajoutée."
+        );
+    }
+
+    sqlx::query("CREATE INDEX IF NOT EXISTS idx_mesures_capteur_ref ON mesures(capteur_ref)")
+        .execute(pool)
+        .await
+        .map_err(AppError::DatabaseError)?;
+
+    // Rattrapage idempotent : seules les mesures encore non rattachées dont le texte reçu
+    // correspond exactement au code d'un capteur sont mises à jour.
+    let rattachees = sqlx::query(
+        r#"
+        UPDATE mesures
+        SET capteur_ref = (SELECT c.id FROM capteurs c WHERE c.code = TRIM(mesures.capteur_id))
+        WHERE capteur_ref IS NULL
+          AND EXISTS (SELECT 1 FROM capteurs c WHERE c.code = TRIM(mesures.capteur_id))
+        "#,
+    )
+    .execute(pool)
+    .await
+    .map_err(AppError::DatabaseError)?
+    .rows_affected();
+
+    if rattachees > 0 {
+        tracing::info!(
+            mesures = rattachees,
+            "Migration : mesures rattachées à leur capteur d'inventaire."
         );
     }
 

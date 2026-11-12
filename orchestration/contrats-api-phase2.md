@@ -377,3 +377,149 @@ La rubrique `arrosage` ne reprend que les interventions `statut != 'annulee'`. F
 `kin_agri_tech.db` : seule la correction de fuseau (§16) a été appliquée. La table `demandes_compte` sera créée au
 prochain démarrage du backend (`init_db`). Les demandes et comptes de test (`curl_demo`, `curl_demo2`, `curl_rejet`,
 `curl_rejet2`, scénarios navigateur) n'existent que dans la copie `scenarios-phase3.db`.
+
+---
+
+# Phase 5 — Référentiel, capteurs détaillés et prise de mesure
+
+Exemples issus de vrais appels `curl` (backend lancé sur une **copie** de `kin_agri_tech.db`,
+`scratchpad/base-session5.db`, port 8095, le 12/11/2026 vers 23 h UTC). Jetons remplacés par `<jeton>`. Ajouts
+uniquement : aucun champ existant renommé ni retiré. Modèle de données : `orchestration/schema-prise-de-mesure.md`.
+Corps invalide (mauvais type, champ manquant) sur les routes ci-dessous → **400** (jamais 422).
+
+| Route | Droits | Statut |
+| :-- | :-- | :-- |
+| `PUT /api/parcelles/{id}` | **administrateur** (gestionnaire → 403) | modifié (droits, 400 au lieu de 422) |
+| `PUT /api/zones/{id}` | **administrateur** (gestionnaire → 403) | modifié (droits, 400 au lieu de 422) |
+| `DELETE /api/zones/{id}` | administrateur | **nouveau** |
+| `GET /api/capteurs` | authentifié | enrichi (champs détaillés) |
+| `GET /api/capteurs/{id}` | authentifié (les deux rôles) | **nouveau** (fiche) |
+| `POST /api/capteurs` | **administrateur** (gestionnaire → 403) | modifié (droits, champs détaillés, 400) |
+| `PUT /api/capteurs/{id}` | administrateur | **nouveau** |
+| `GET /api/mesures` | authentifié | enrichi (`capteurRef`, `capteurCode`, `capteurLibelle`) |
+| `POST /api/robot/events` | clé robot | **contrat inchangé** ; `capteur_ref` résolu en base |
+
+## 18. `PUT /api/parcelles/{id}` — administrateur
+
+Corps `{nom?, localisation?}` (inchangé). 404 parcelle absente ; 400 nom hors 2-100 caractères ou localisation vide.
+
+```
+PUT /api/parcelles/1 {"nom":"Parcelle expérimentale","localisation":"Kinshasa"}
+200 {"id":1,"nom":"Parcelle expérimentale","localisation":"Kinshasa"}
+```
+
+Gestionnaire : `403 {"message":"Accès refusé : Cette action est strictement réservée aux administrateurs.", …}`.
+
+## 19. `PUT /api/zones/{id}` — administrateur
+
+Corps `{nom?, localisation?, ordreParcours?, parcelleId?, cultureId?}` (inchangé ; réponse `Zone` en snake_case
+comme avant). 404 zone absente ; 400 validation ou parcelle/culture inexistante ; **409** ordre déjà pris dans la
+parcelle (`UNIQUE(parcelle_id, ordre_parcours)`).
+
+```
+PUT /api/zones/2 {"ordreParcours":1,"parcelleId":1}
+409 {"message":"L'ordre de parcours 1 est déjà assigné à une autre zone dans la parcelle 1.","statut":"erreur","succes":false}
+
+PUT /api/zones/2 {"nom":"Zone B","localisation":"Bordure ouest","ordreParcours":2,"parcelleId":1,"cultureId":2}
+200 {"id":2,"nom":"Zone B","ordre_parcours":2,"parcelle_id":1,"culture_id":2,"localisation":"Bordure ouest"}
+```
+
+## 20. `DELETE /api/zones/{id}` (nouveau, administrateur)
+
+Supprime **uniquement une zone vierge** : 204 sans corps. Sa ligne de `seuils` (configuration) est supprimée avec
+elle, dans la même transaction. **409** dès que la zone a au moins une ligne dans : `mesures`, `etape_missions`,
+`recommandations`, incidents liés (mission passant par la zone, ou incident de mesure `[… - Zone #id]`),
+`arrosages_manuels` (y compris annulés), `historique_seuils`, ou des **capteurs affectés** (`capteurs.zone_id`).
+Le message énumère les compteurs. 404 zone absente ; 403 gestionnaire.
+
+```
+DELETE /api/zones/1
+409 {"message":"Suppression refusée : la zone « Zone A » possède un historique (3 mesure(s), 3 étape(s) de mission, 2 incident(s), 1 modification(s) de seuils journalisée(s)). L'historique n'est jamais effacé ; seule une zone vierge peut être supprimée.","statut":"erreur","succes":false}
+```
+
+## 21. Capteurs détaillés
+
+Champs ajoutés à la représentation d'un capteur (tous `null` tant qu'ils ne sont pas renseignés) :
+`libelle`, `modele`, `fabricant`, `numeroSerie`, `uniteMesure`, `plageMin`, `plageMax`, `precisionMesure`,
+`dateInstallation`, `dateDernierEtalonnage` (`AAAA-MM-JJ`), `zoneId`, `zoneNom` (lecture seule), `remarques`,
+`misAJourLe` (UTC, lecture seule).
+
+### 21.1 `POST /api/capteurs` — administrateur
+
+Corps : `code` (alias `hardwareId`, obligatoire, ≤ 40), `typeCapteur` (alias `type`, obligatoire, ≤ 60),
+`robotId` (alias `robot`, défaut 1), `statut?` (défaut `Connecté`), puis les champs détaillés ci-dessus (facultatifs).
+Validation → 400 : robot ou zone inexistant, `uniteMesure` transmise mais vide, `plageMin >= plageMax`, précision
+négative, date invalide, `dateDernierEtalonnage` antérieure à `dateInstallation`, textes trop longs (libellé, modèle,
+fabricant, n° de série ≤ 100 ; unité ≤ 20 ; remarques ≤ 500). Code déjà utilisé → **409**. Les mesures déjà reçues
+sous ce code sont rattachées au nouveau capteur.
+
+```
+POST /api/capteurs {"code":"CAP-S5-02","typeCapteur":"Distance / obstacle","robotId":1,"libelle":"Ultrason avant","uniteMesure":"cm","plageMin":2,"plageMax":400,"precisionMesure":0.3,"dateInstallation":"2026-10-01"}
+201 {"id":6,"code":"CAP-S5-02","typeCapteur":"Distance / obstacle","robotId":1,"statut":"Connecté","dernierSignal":"Actif","creeLe":"2026-11-12 22:59:28","libelle":"Ultrason avant","modele":null,"fabricant":null,"numeroSerie":null,"uniteMesure":"cm","plageMin":2.0,"plageMax":400.0,"precisionMesure":0.3,"dateInstallation":"2026-10-01","dateDernierEtalonnage":null,"zoneId":null,"zoneNom":null,"remarques":null,"misAJourLe":null}
+
+POST /api/capteurs {"code":"CAP-S5-02","typeCapteur":"Distance / obstacle"}
+409 {"message":"Un capteur avec l'identifiant 'CAP-S5-02' existe déjà.", …}
+
+POST /api/capteurs {"code":"CAP-S5-03","typeCapteur":"Distance / obstacle","plageMin":10,"plageMax":5}
+400 {"message":"La plage de mesure est invalide : le minimum doit être strictement inférieur au maximum.", …}
+
+POST /api/capteurs {"code":"CAP-S5-03","typeCapteur":"Distance / obstacle","uniteMesure":" "}
+400 {"message":"L'unité de mesure ne peut pas être vide lorsqu'elle est indiquée.", …}
+```
+
+Note : `creeLe` d'un capteur créé est désormais relu en base (UTC `YYYY-MM-DD HH:MM:SS`) au lieu d'un RFC 3339
+calculé côté serveur ; les deux formats sont déjà gérés par `parseServerDate`.
+
+### 21.2 `GET /api/capteurs/{id}` (nouveau, fiche)
+
+Capteur + `robotNom`, `nombreMesures` (mesures rattachées par `capteur_ref`), `derniereMesure` (horodatage max).
+404 si absent.
+
+```
+GET /api/capteurs/3
+200 {"id":3,"code":"CP01","typeCapteur":"Humidité du sol","robotId":1,"statut":"Connecté","dernierSignal":"Actif","creeLe":"2026-11-12 05:45:24","libelle":null,"modele":null,"fabricant":null,"numeroSerie":null,"uniteMesure":null,"plageMin":null,"plageMax":null,"precisionMesure":null,"dateInstallation":null,"dateDernierEtalonnage":null,"zoneId":null,"zoneNom":null,"remarques":null,"misAJourLe":null,"robotNom":"RoboAgri-01","nombreMesures":7,"derniereMesure":"2026-11-02 07:16:00"}
+
+GET /api/capteurs/999
+404 {"message":"Capteur avec l'ID 999 introuvable.", …}
+```
+
+### 21.3 `PUT /api/capteurs/{id}` (nouveau, administrateur)
+
+**Remplacement complet** des champs modifiables : `typeCapteur` et `robotId` obligatoires ; `statut` absent →
+inchangé ; chaque champ détaillé absent → remis à `null`. Le **code n'est pas modifiable** : `code` facultatif,
+mais s'il est transmis il doit être identique (sinon 400). Mêmes validations que la création ; 404 si absent.
+
+```
+PUT /api/capteurs/3 {"code":"CP01","typeCapteur":"Humidité du sol","robotId":1,"libelle":"Sonde capacitive principale","uniteMesure":"ADC (0-4095)","plageMin":0,"plageMax":4095,"dateDernierEtalonnage":"2026-11-01"}
+200 {"id":3,"code":"CP01",…,"libelle":"Sonde capacitive principale",…,"uniteMesure":"ADC (0-4095)","plageMin":0.0,"plageMax":4095.0,…,"dateDernierEtalonnage":"2026-11-01",…,"misAJourLe":"2026-11-12 22:59:28"}
+
+PUT /api/capteurs/3 {"code":"CP09","typeCapteur":"Humidité du sol","robotId":1}
+400 {"message":"Le code d'un capteur n'est pas modifiable : il relie les mesures reçues au capteur.", …}
+```
+
+## 22. Rattachement mesure → capteur
+
+- `POST /api/robot/events` : **charge utile et réponses inchangées**. Le texte `capteurId`/`capteur_id` reste stocké
+  tel quel ; `capteur_ref` = id du capteur dont `code` est exactement ce texte (espaces de bord ignorés), sinon
+  `NULL` (mesure acceptée).
+- `GET /api/mesures` : champs ajoutés `capteurRef`, `capteurCode`, `capteurLibelle` (`null` sans rattachement).
+  `GET /api/mesures/{id}` n'est pas enrichi (comme en phase 2).
+
+```
+POST /api/robot/events {…,"robotId":2,"missionId":3,"zoneId":2,"capteurId":"CAP-S5-01","numeroSequence":901,…}
+201 {"succes":true,"acquittement":true,"message":"Mesure valide enregistrée avec succès.","statut":"enregistre","mesureId":8,"doublon":false,"qualite":"valide"}
+POST /api/robot/events {…,"capteurId":"SONDE-X","numeroSequence":902,…}
+201 {…,"mesureId":9,…}
+
+GET /api/mesures?zone_id=2 (extrait)
+{"id":9,…,"capteur_id":"SONDE-X",…,"zoneNom":"Zone B","parcelleNom":"Parcelle expérimentale","capteurRef":null,"capteurCode":null,"capteurLibelle":null}
+{"id":8,…,"capteur_id":"CAP-S5-01",…,"capteurRef":5,"capteurCode":"CAP-S5-01","capteurLibelle":"Sonde capacitive Zone B"}
+```
+
+## 23. Migration et données réelles
+
+- `migrate_schema` ajoute, si absentes (`pragma_table_info`), 13 colonnes à `capteurs` et `capteur_ref` à `mesures`,
+  crée `idx_mesures_capteur_ref`, puis rattache les mesures non rattachées (idempotent, rejoué à chaque démarrage).
+- Copie de `kin_agri_tech.db` migrée : les 7 mesures `CP01` sont rattachées au capteur id 3 ; `integrity_check` ok,
+  `foreign_key_check` vide, les 14 vues de compatibilité interrogeables ; seconde exécution sans aucune modification.
+- `kin_agri_tech.db` elle-même n'a pas été modifiée : la migration s'appliquera au prochain démarrage du backend.

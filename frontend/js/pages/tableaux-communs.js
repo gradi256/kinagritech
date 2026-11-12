@@ -1,7 +1,7 @@
 // Lignes de tableaux partagées entre une page et l'export CSV de la page Rapports
 // (missions, interventions, mesures, incidents), et lecture d'une mesure selon les seuils de sa zone.
 // Ce module ne fait aucun rendu à son chargement : il est importé par les scripts de page.
-import { cell, emptyRow, formatIndex, statusBadge } from "../noyau/dom.js?v=20261112-3";
+import { cell, emptyRow, formatIndex, statusBadge } from "../noyau/dom.js?v=20261113-1";
 
 const DECISION_LABELS = { en_attente: "En attente", validee: "Validée", rejetee: "Rejetée" };
 export { DECISION_LABELS };

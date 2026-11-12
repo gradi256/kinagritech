@@ -1,15 +1,15 @@
 // Page Rapports et statistiques : missions terminées par mois, décisions sur les mesures, indicateurs,
 // impression, export CSV d'un tableau et rapport consolidé généré par le serveur.
-import { TOUS_LES_ROLES, exigerSession, getAuthToken } from "../noyau/session.js?v=20261112-3";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261112-3";
-import { safe } from "../noyau/api.js?v=20261112-3";
-import { $, exportTable, notify, telecharger } from "../noyau/dom.js?v=20261112-3";
-import { listZones } from "../services/agriculture.js?v=20261112-3";
-import { listMissions, listRobots } from "../services/missions.js?v=20261112-3";
-import { listMeasurements } from "../services/mesures.js?v=20261112-3";
-import { listInterventions, listRecommendations, loadSeuils } from "../services/irrigation.js?v=20261112-3";
-import { exportRapportCsv, getDashboard, getMonthlyMissions, listIncidents } from "../services/supervision.js?v=20261112-3";
-import { decisionFor, ligneIncident, ligneIntervention, ligneMesure, ligneMission, tableauDetache } from "./tableaux-communs.js?v=20261112-3";
+import { TOUS_LES_ROLES, exigerSession, getAuthToken } from "../noyau/session.js?v=20261113-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
+import { safe } from "../noyau/api.js?v=20261113-1";
+import { $, exportTable, notify, telecharger } from "../noyau/dom.js?v=20261113-1";
+import { listZones } from "../services/agriculture.js?v=20261113-1";
+import { listMissions, listRobots } from "../services/missions.js?v=20261113-1";
+import { listMeasurements } from "../services/mesures.js?v=20261113-1";
+import { listInterventions, listRecommendations, loadSeuils } from "../services/irrigation.js?v=20261113-1";
+import { exportRapportCsv, getDashboard, getMonthlyMissions, listIncidents } from "../services/supervision.js?v=20261113-1";
+import { decisionFor, ligneIncident, ligneIntervention, ligneMesure, ligneMission, tableauDetache } from "./tableaux-communs.js?v=20261113-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
 const session = exigerSession({ roles: TOUS_LES_ROLES });

@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Interface de gestion agricole ROBOAGRI-KIN — UCC">
   <title>Zones agricoles · ROBOAGRI-KIN | UCC</title>
-  <link rel="stylesheet" href="../css/base.css?v=20261112-3">
-  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261112-3">
-  <link rel="stylesheet" href="../css/composants.css?v=20261112-3">
-  <script type="module" src="../js/pages/zones.js?v=20261112-3"></script>
+  <link rel="stylesheet" href="../css/base.css?v=20261113-1">
+  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261113-1">
+  <link rel="stylesheet" href="../css/composants.css?v=20261113-1">
+  <script type="module" src="../js/pages/zones.js?v=20261113-1"></script>
 </head>
 <body data-page="zones" data-garde="en-cours">
   <!-- Barre latérale, barre haute et pied de page injectés par js/noyau/gabarit.js après la garde d'accès. -->
@@ -23,5 +23,6 @@
   </main>
 
   <dialog class="modal" id="zoneModal"><form id="zoneForm"><div class="modal-heading"><div><p class="section-kicker">RÉFÉRENTIEL AGRICOLE</p><h2>Ajouter une zone</h2></div><button class="modal-close" type="button" data-modal-cancel aria-label="Fermer">×</button></div><label>Parcelle<select name="parcelId" id="zoneParcelSelect" required></select></label><label>Nom de la zone<input name="name" required minlength="2" maxlength="100" placeholder="Ex. Zone 04"></label><label>Culture<select name="cultureId" id="zoneCultureSelect" required></select></label><label>Localisation (facultatif)<input name="localisation" maxlength="120" placeholder="Ex. Bordure est"></label><div class="modal-actions"><button class="button button-secondary" type="button" data-modal-cancel>Annuler</button><button class="button button-primary" type="submit">Enregistrer la zone</button></div></form></dialog>
+  <dialog class="modal" id="zoneEditModal"><form id="zoneEditForm"><div class="modal-heading"><div><p class="section-kicker">RÉFÉRENTIEL AGRICOLE</p><h2>Modifier la zone</h2></div><button class="modal-close" type="button" data-modal-cancel aria-label="Fermer">×</button></div><p class="modal-message" id="zoneEditCode"></p><label>Nom de la zone<input name="name" required minlength="2" maxlength="100"></label><label>Localisation (facultatif)<input name="localisation" maxlength="120"></label><label>Ordre de parcours<input name="ordre" type="number" min="1" step="1" required></label><label>Parcelle<select name="parcelId" id="zoneEditParcelSelect" required></select></label><label>Culture<select name="cultureId" id="zoneEditCultureSelect" required></select></label><p class="panel-description">L'ordre de parcours doit rester unique dans la parcelle choisie.</p><div class="modal-actions"><button class="button button-secondary" type="button" data-modal-cancel>Annuler</button><button class="button button-primary" type="submit">Enregistrer les modifications</button></div></form></dialog>
 </body>
 </html>

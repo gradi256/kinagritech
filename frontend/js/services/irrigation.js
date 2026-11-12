@@ -1,7 +1,7 @@
 // Module 5 du backend : seuils, journal des seuils, recommandations et arrosages manuels
 // (src/routes/irrigation.rs).
-import { apiRequest } from "../noyau/api.js?v=20261112-3";
-import { formatDateTime } from "../noyau/dates.js?v=20261112-3";
+import { apiRequest } from "../noyau/api.js?v=20261113-1";
+import { formatDateTime } from "../noyau/dates.js?v=20261113-1";
 
 export const getSeuil = async zoneId => apiRequest(`/seuils/${zoneId}`);
 

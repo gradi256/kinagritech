@@ -1,16 +1,58 @@
-// Page Zones agricoles : zones rattachées aux parcelles, ajout d'une zone.
-import { TOUS_LES_ROLES, exigerSession, roleCourant } from "../noyau/session.js?v=20261112-3";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261112-3";
-import { safe } from "../noyau/api.js?v=20261112-3";
-import { $, actionButton, activerRecherche, cell, emptyRow, notify, remplirSelect } from "../noyau/dom.js?v=20261112-3";
-import { annulationSecurisee, openInformation } from "../noyau/dialogues.js?v=20261112-3";
-import { createZone, listCultures, listParcels, listZones, zonesOfParcel } from "../services/agriculture.js?v=20261112-3";
+// Page Zones agricoles : zones rattachées aux parcelles, ajout d'une zone, modification et suppression
+// d'une zone vierge (administrateur).
+import { ROLES, TOUS_LES_ROLES, exigerSession, roleCourant } from "../noyau/session.js?v=20261113-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
+import { safe } from "../noyau/api.js?v=20261113-1";
+import { $, actionButton, activerRecherche, cell, emptyRow, notify, remplirSelect } from "../noyau/dom.js?v=20261113-1";
+import { annulationSecurisee, confirmerAction, openInformation } from "../noyau/dialogues.js?v=20261113-1";
+import { createZone, deleteZone, listCultures, listParcels, listZones, updateZone, zonesOfParcel } from "../services/agriculture.js?v=20261113-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
 const ROLES_PAGE = TOUS_LES_ROLES;
 const session = exigerSession({ roles: ROLES_PAGE });
 
-const state = { parcels: [], zones: [], cultures: [] };
+const state = { parcels: [], zones: [], cultures: [], zoneEditee: null };
+const estAdmin = () => roleCourant() === ROLES.ADMIN;
+let captureModification = () => {};
+
+const optionsParcelles = () => state.parcels.map(parcel => ({
+  value: String(parcel.id), label: `${parcel.name} — ${parcel.localisation || "localisation non renseignée"}`
+}));
+const optionsCultures = () => state.cultures.map(culture => ({ value: String(culture.id), label: culture.name }));
+
+// Modale de modification pré-remplie (administrateur uniquement ; le serveur exige aussi ce rôle).
+function ouvrirModification(zone) {
+  const form = $("#zoneEditForm"); form.reset();
+  remplirSelect($("#zoneEditParcelSelect"), optionsParcelles());
+  remplirSelect($("#zoneEditCultureSelect"), optionsCultures());
+  state.zoneEditee = zone;
+  $("#zoneEditCode").textContent = `${zone.code} · ${zone.name}`;
+  form.elements.name.value = zone.name;
+  form.elements.localisation.value = zone.localisation || "";
+  form.elements.ordre.value = String(zone.ordreParcours ?? "");
+  form.elements.parcelId.value = String(zone.parcelId);
+  form.elements.cultureId.value = String(zone.cultureId);
+  captureModification();
+  $("#zoneEditModal").showModal();
+  form.elements.name.focus();
+}
+
+async function supprimer(zone) {
+  const confirme = await confirmerAction({
+    titre: "Supprimer la zone",
+    message: `Voulez-vous vraiment supprimer la zone « ${zone.name} » (${zone.code}) de ${zone.parcelleNom || "sa parcelle"} ?
+Seule une zone sans historique (mesures, missions, recommandations, interventions, journal des seuils) peut être supprimée. Cette action est définitive.`,
+    libelleConfirmer: "Supprimer", danger: true
+  });
+  if (!confirme) return;
+  try { await deleteZone(zone.id); }
+  catch (error) {
+    if (error.status === 409) return openInformation("Suppression refusée", error.message);
+    return notify(`Suppression refusée par le serveur : ${error.message}`);
+  }
+  notify(`La zone ${zone.name} a été supprimée.`);
+  try { await reloadReferentials(); } catch (error) { notify(`Rechargement impossible : ${error.message}`); }
+}
 
 function renderZones() {
   const body = $("#zoneRows"); if (!body) return; body.replaceChildren();
@@ -21,6 +63,10 @@ function renderZones() {
     const actions = document.createElement("td");
     actions.append(actionButton("Consulter", "table-action", () => openInformation(`Zone ${zone.code}`,
       `${zone.name}\nParcelle : ${zone.parcelleNom || "—"}\nCulture : ${zone.cultureNom || "—"}\nOrdre de parcours : ${zone.ordreParcours ?? "—"}\nLocalisation : ${zone.localisation || "—"}`)));
+    if (estAdmin()) {
+      actions.append(actionButton("Modifier", "table-action", () => ouvrirModification(zone)));
+      actions.append(actionButton("Supprimer", "table-action danger-text", () => supprimer(zone)));
+    }
     row.append(actions); body.append(row);
   });
 }
@@ -53,6 +99,30 @@ function brancherEcouteurs() {
     if ($("#zoneCultureSelect").options.length <= 1) return notify("Aucune culture enregistrée : créez une parcelle avec sa culture d'abord.");
     const form = $("#zoneForm"); form.reset(); refreshZoneParcelOptions(); refreshCultureOptions();
     captureZone(); $("#zoneModal").showModal();
+  });
+  captureModification = annulationSecurisee("#zoneEditModal", "#zoneEditForm", "la modification de la zone", "#addZoneBtn");
+  $("#zoneEditForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const zone = state.zoneEditee;
+    if (!estAdmin() || !zone) return notify("Action réservée à l'administrateur.");
+    const form = event.currentTarget; if (!form.reportValidity()) return;
+    const modif = {
+      name: form.elements.name.value.trim(),
+      localisation: form.elements.localisation.value.trim(),
+      ordreParcours: Number(form.elements.ordre.value),
+      parcelId: Number(form.elements.parcelId.value),
+      cultureId: Number(form.elements.cultureId.value)
+    };
+    if (modif.name.length < 2) return notify("Le nom de la zone doit comporter au moins 2 caractères.");
+    if (!Number.isInteger(modif.ordreParcours) || modif.ordreParcours < 1) return notify("L'ordre de parcours doit être un entier supérieur ou égal à 1.");
+    try { await updateZone(zone.id, modif); }
+    catch (error) {
+      if (error.status === 409) return openInformation("Modification refusée", error.message);
+      return notify(`Modification refusée par le serveur : ${error.message}`);
+    }
+    form.reset(); $("#zoneEditModal").close(); state.zoneEditee = null;
+    notify(`La zone ${modif.name} a été modifiée.`);
+    try { await reloadReferentials(); } catch (error) { notify(`Rechargement impossible : ${error.message}`); }
   });
   $("#zoneForm").addEventListener("submit", async event => {
     event.preventDefault(); if (!ROLES_PAGE.includes(roleCourant())) return notify("Action non autorisée.");

@@ -1,7 +1,7 @@
 use crate::AppState;
 use crate::error::AppError;
 use crate::models::agriculture::{CreateZoneDto, UpdateZoneDto, Zone, ZoneDetailDto};
-use crate::security::extractor::AuthenticatedUser;
+use crate::security::extractor::{AdminUser, AuthenticatedUser};
 use axum::{
     Json,
     extract::{Path, Query, State},
@@ -207,13 +207,15 @@ pub async fn get_zone_handler(
 }
 
 /// Modification d'une zone avec revérification des rattachements et de l'ordre de parcours
+/// (administrateur)
 /// Endpoint : PUT /api/zones/:id
 pub async fn update_zone_handler(
-    _auth: AuthenticatedUser,
+    _admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<i32>,
-    Json(payload): Json<UpdateZoneDto>,
+    Json(corps): Json<serde_json::Value>,
 ) -> Result<Json<Zone>, AppError> {
+    let payload: UpdateZoneDto = crate::routes::parse_corps(corps)?;
     payload.valider()?;
 
     // 1. Vérification de l'existence de la zone ciblée
@@ -324,4 +326,93 @@ pub async fn update_zone_handler(
     tracing::info!(zone_id = id, "Zone agricole mise à jour avec succès.");
 
     Ok(Json(zone))
+}
+
+/// Tables qui conservent l'historique d'une zone : (requête de comptage, libellé au pluriel).
+/// Une seule ligne dans l'une d'elles interdit la suppression (aucun effacement d'historique,
+/// même si la clé étrangère est déclarée `ON DELETE CASCADE`).
+const HISTORIQUE_ZONE: &[(&str, &str)] = &[
+    ("SELECT COUNT(*) FROM mesures WHERE zone_id = ?", "mesure(s)"),
+    (
+        "SELECT COUNT(*) FROM etape_missions WHERE zone_id = ?",
+        "étape(s) de mission",
+    ),
+    (
+        "SELECT COUNT(*) FROM recommandations WHERE zone_id = ?",
+        "recommandation(s)",
+    ),
+    (
+        "SELECT COUNT(*) FROM incidents i
+         WHERE EXISTS (SELECT 1 FROM etape_missions e WHERE e.mission_id = i.mission_id AND e.zone_id = ?1)
+            OR i.description LIKE '%- Zone #' || ?1 || ']%'",
+        "incident(s)",
+    ),
+    (
+        "SELECT COUNT(*) FROM arrosages_manuels WHERE zone_id = ?",
+        "intervention(s) d'arrosage",
+    ),
+    (
+        "SELECT COUNT(*) FROM historique_seuils WHERE zone_id = ?",
+        "modification(s) de seuils journalisée(s)",
+    ),
+    (
+        "SELECT COUNT(*) FROM capteurs WHERE zone_id = ?",
+        "capteur(s) affecté(s)",
+    ),
+];
+
+/// Suppression d'une zone vierge (administrateur)
+/// Endpoint : DELETE /api/zones/:id
+///
+/// Refus 409 dès que la zone possède un historique ou des capteurs affectés ; seule sa ligne de
+/// seuils (configuration, non historique) est supprimée avec elle.
+pub async fn delete_zone_handler(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    Path(id): Path<i32>,
+) -> Result<StatusCode, AppError> {
+    let mut tx = state.pool.begin().await.map_err(AppError::DatabaseError)?;
+
+    let zone: Option<(String,)> = sqlx::query_as("SELECT nom FROM zones WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+    let Some((nom,)) = zone else {
+        return Err(AppError::NotFound(format!(
+            "Zone avec l'ID {id} introuvable."
+        )));
+    };
+
+    let mut blocages = Vec::new();
+    for (requete, libelle) in HISTORIQUE_ZONE {
+        let (n,): (i64,) = sqlx::query_as(requete).bind(id).fetch_one(&mut *tx).await?;
+        if n > 0 {
+            blocages.push(format!("{n} {libelle}"));
+        }
+    }
+
+    if !blocages.is_empty() {
+        tracing::warn!(
+            zone_id = id,
+            "Suppression de zone refusée : historique présent."
+        );
+        return Err(AppError::Conflict(format!(
+            "Suppression refusée : la zone « {nom} » possède un historique ({}). \
+             L'historique n'est jamais effacé ; seule une zone vierge peut être supprimée.",
+            blocages.join(", ")
+        )));
+    }
+
+    sqlx::query("DELETE FROM seuils WHERE zone_id = ?")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM zones WHERE id = ?")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await.map_err(AppError::DatabaseError)?;
+
+    tracing::info!(zone_id = id, "Zone vierge supprimée.");
+    Ok(StatusCode::NO_CONTENT)
 }

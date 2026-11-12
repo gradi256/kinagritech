@@ -1,14 +1,14 @@
 // Page Mesures et recommandations : jauge par zone, recommandations (décision humaine), mesures reçues.
-import { TOUS_LES_ROLES, exigerSession } from "../noyau/session.js?v=20261112-3";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261112-3";
-import { safe } from "../noyau/api.js?v=20261112-3";
-import { $, actionButton, activerRecherche, cell, emptyRow, formatIndex, notify, remplirSelect, statusBadge } from "../noyau/dom.js?v=20261112-3";
-import { askText } from "../noyau/dialogues.js?v=20261112-3";
-import { formatDateTime, parseServerDate } from "../noyau/dates.js?v=20261112-3";
-import { listZones, zoneLabel } from "../services/agriculture.js?v=20261112-3";
-import { listMeasurements } from "../services/mesures.js?v=20261112-3";
-import { decideRecommendation, listRecommendations, loadSeuils } from "../services/irrigation.js?v=20261112-3";
-import { DECISION_LABELS, ligneMesure } from "./tableaux-communs.js?v=20261112-3";
+import { TOUS_LES_ROLES, exigerSession } from "../noyau/session.js?v=20261113-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
+import { safe } from "../noyau/api.js?v=20261113-1";
+import { $, actionButton, activerRecherche, cell, el, emptyRow, formatIndex, notify, remplirSelect, statusBadge } from "../noyau/dom.js?v=20261113-1";
+import { askText } from "../noyau/dialogues.js?v=20261113-1";
+import { formatDateTime, parseServerDate } from "../noyau/dates.js?v=20261113-1";
+import { listZones, zoneLabel } from "../services/agriculture.js?v=20261113-1";
+import { listMeasurements } from "../services/mesures.js?v=20261113-1";
+import { decideRecommendation, listRecommendations, loadSeuils } from "../services/irrigation.js?v=20261113-1";
+import { DECISION_LABELS, ligneMesure } from "./tableaux-communs.js?v=20261113-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
 const session = exigerSession({ roles: TOUS_LES_ROLES });
@@ -140,8 +140,37 @@ async function charger() {
   terminerChargement();
 }
 
+// Schéma « Comment une mesure est prise » : textes fixes, conformes à src/routes/mesures.rs et
+// MesurePayload::evaluer_qualite (seuils, règles d'invalidité). Construit par createElement.
+const ETAPES_MESURE = [
+  ["Robot (ESP32)", "Reçoit sa mission (GET /api/robot/mission) et parcourt les zones dans l'ordre de parcours."],
+  ["Étape de mission · zone", "À chaque étape, le robot s'arrête dans la zone visitée ; la mesure porte la mission, l'étape et la zone."],
+  ["Capteur", "La sonde est désignée par son code (capteurId, ex. CP01). Le serveur la rattache au capteur d'inventaire de même code ; sans correspondance, la mesure est acceptée sans rattachement."],
+  ["Valeur brute", "Lecture du capteur dans son unité (ex. 2500 sur l'ADC). Ce n'est pas un pourcentage."],
+  ["Indice relatif", "Indice d'humidité de 0 à 100 transmis par le robot avec la valeur brute (POST /api/robot/events)."],
+  ["Contrôle de validité", "Doublon (robot, démarrage, séquence) identique : acquitté sans réécriture. Invalide si indice < 0 ou > 100, valeur brute < 0, sonde déclarée défectueuse, hors domaine, périmée ou sans étalonnage, ou mesure marquée invalide par le robot."]
+];
+
+function construireSchemaMesure() {
+  const conteneur = $("#measurementFlow"); if (!conteneur) return;
+  const carte = (numero, titre, texte, classe = "") => el("li", { className: `flow-step ${classe}`.trim() },
+    el("span", { className: "flow-number", "aria-hidden": "true" }, numero),
+    el("div", {}, el("strong", {}, titre), el("p", {}, texte)));
+  const etapes = el("ol", { className: "flow-steps" }, ETAPES_MESURE.map(([titre, texte], i) => carte(String(i + 1), titre, texte)));
+  const branches = el("ol", { className: "flow-branches", start: 7 },
+    carte("7a", "Mesure valide → recommandation ou aucune action",
+      "Comparaison aux seuils de la zone (30 % et 70 % par défaut) : indice inférieur au seuil bas → recommandation d'arrosage en attente ; entre les seuils ou au-dessus du seuil haut → aucune action.", "flow-ok"),
+    carte("7b", "Mesure invalide → incident seul",
+      "Un incident est consigné (mesure hors domaine ou capteur défectueux). Aucune recommandation n'est produite.", "flow-bad"));
+  const decision = el("ol", { className: "flow-final", start: 8 },
+    carte("8", "Décision humaine",
+      "Un utilisateur valide ou rejette la recommandation, ou résout l'incident. Aucun arrosage automatique : l'intervention réelle s'enregistre dans Irrigation et interventions.", "flow-human"));
+  conteneur.replaceChildren(etapes, el("p", { className: "flow-split" }, "Selon le résultat du contrôle"), branches, decision);
+}
+
 if (session) {
   construireGabarit(session);
+  construireSchemaMesure();
   renderMeasurements();
   activerRecherche();
   $("#gaugeZone").addEventListener("change", renderGauge);

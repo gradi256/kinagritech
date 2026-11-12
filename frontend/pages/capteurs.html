@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Interface de gestion agricole ROBOAGRI-KIN — UCC">
   <title>Capteurs · ROBOAGRI-KIN | UCC</title>
-  <link rel="stylesheet" href="../css/base.css?v=20261112-3">
-  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261112-3">
-  <link rel="stylesheet" href="../css/composants.css?v=20261112-3">
-  <script type="module" src="../js/pages/capteurs.js?v=20261112-3"></script>
+  <link rel="stylesheet" href="../css/base.css?v=20261113-1">
+  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261113-1">
+  <link rel="stylesheet" href="../css/composants.css?v=20261113-1">
+  <script type="module" src="../js/pages/capteurs.js?v=20261113-1"></script>
 </head>
 <body data-page="capteurs" data-garde="en-cours">
   <!-- Barre latérale, barre haute et pied de page injectés par js/noyau/gabarit.js après la garde d'accès. -->
@@ -16,12 +16,32 @@
   <main class="main-area">
     <div class="page-container">
         <section class="page active" id="page-sensors">
-          <div class="page-heading"><div><p class="section-kicker">ÉQUIPEMENT DE MESURE</p><h1>Capteurs</h1><p class="page-description">Inventaire et état des capteurs associés aux robots enregistrés.</p></div><button class="button button-primary" id="addSensorBtn" type="button">Enregistrer un capteur</button></div>
-          <div class="content-grid"><article class="panel"><div class="panel-heading"><div><p class="section-kicker">INVENTAIRE</p><h2>Capteurs enregistrés</h2></div></div><div class="table-toolbar"><input class="search-input" data-search="sensorTable" placeholder="Rechercher un capteur…"><span class="plain-tag">Inventaire serveur</span></div><div class="table-scroll"><table id="sensorTable"><thead><tr><th>Identifiant</th><th>Type</th><th>Équipement</th><th>État</th><th>Dernier signal</th><th>Action</th></tr></thead><tbody id="sensorRows"></tbody></table></div><p class="information-note">Les états affichés proviennent de l'inventaire réel du serveur. Les valeurs brutes d'humidité ne sont pas des pourcentages sans étalonnage.</p></article><article class="panel"><p class="section-kicker">SUIVI TECHNIQUE</p><h2>État de communication</h2><p class="panel-description">État déduit de l'inventaire des capteurs enregistrés sur le serveur.</p><div class="summary-rule"></div><div class="summary-stat-row"><span>Capteurs connectés</span><strong id="sensorsConnectedCount">—</strong></div><div class="summary-stat-row"><span>Transmission</span><strong id="sensorsTransmission">—</strong></div><div class="summary-stat-row"><span>Historique</span><strong id="sensorsHistoryNote">—</strong></div></article></div>
+          <div class="page-heading"><div><p class="section-kicker">ÉQUIPEMENT DE MESURE</p><h1>Capteurs</h1><p class="page-description">Inventaire et état des capteurs associés aux robots enregistrés.</p></div><button class="button button-primary" id="addSensorBtn" type="button" data-roles="Administrateur">Enregistrer un capteur</button></div>
+          <div class="content-grid"><article class="panel"><div class="panel-heading"><div><p class="section-kicker">INVENTAIRE</p><h2>Capteurs enregistrés</h2></div></div><div class="table-toolbar"><input class="search-input" data-search="sensorTable" placeholder="Rechercher un capteur…"><span class="plain-tag">Inventaire serveur</span></div><div class="table-scroll"><table id="sensorTable"><thead><tr><th>Identifiant</th><th>Libellé</th><th>Type</th><th>Équipement</th><th>Zone</th><th>État</th><th>Dernier signal</th><th>Actions</th></tr></thead><tbody id="sensorRows"></tbody></table></div><p class="information-note">Les états affichés proviennent de l'inventaire réel du serveur. Les valeurs brutes d'humidité ne sont pas des pourcentages sans étalonnage.</p></article><article class="panel"><p class="section-kicker">SUIVI TECHNIQUE</p><h2>État de communication</h2><p class="panel-description">État déduit de l'inventaire des capteurs enregistrés sur le serveur.</p><div class="summary-rule"></div><div class="summary-stat-row"><span>Capteurs connectés</span><strong id="sensorsConnectedCount">—</strong></div><div class="summary-stat-row"><span>Transmission</span><strong id="sensorsTransmission">—</strong></div><div class="summary-stat-row"><span>Historique</span><strong id="sensorsHistoryNote">—</strong></div></article></div>
         </section>
     </div>
   </main>
 
-  <dialog class="modal" id="sensorModal"><form id="sensorForm"><div class="modal-heading"><div><p class="section-kicker">ÉQUIPEMENT DE MESURE</p><h2>Enregistrer un capteur</h2></div><button class="modal-close" type="button" data-modal-cancel aria-label="Fermer">×</button></div><label>Type de capteur<select name="type" required><option value="">Choisir un type</option><option>Humidité du sol</option><option>Distance / obstacle</option></select></label><label>Identifiant matériel<input name="hardwareId" required maxlength="40" placeholder="Ex. CAP-003"></label><label>Robot<select name="robotId" id="sensorRobot" required></select></label><p class="panel-description">Le capteur est enregistré dans l'inventaire du serveur. Cela ne le connecte pas physiquement au robot.</p><div class="modal-actions"><button class="button button-secondary" type="button" data-modal-cancel>Annuler</button><button class="button button-primary" type="submit">Enregistrer</button></div></form></dialog>
+  <dialog class="modal modal-wide" id="sensorModal"><form id="sensorForm"><div class="modal-heading"><div><p class="section-kicker">ÉQUIPEMENT DE MESURE</p><h2 id="sensorModalTitle">Enregistrer un capteur</h2></div><button class="modal-close" type="button" data-modal-cancel aria-label="Fermer">×</button></div>
+    <div class="form-grid">
+      <label>Identifiant matériel (code)<input name="hardwareId" required maxlength="40" placeholder="Ex. CAP-003"></label>
+      <label>Type de capteur<select name="type" id="sensorType" required><option value="">Choisir un type</option><option>Humidité du sol</option><option>Distance / obstacle</option></select></label>
+      <label>Libellé<input name="libelle" maxlength="100" placeholder="Ex. Sonde capacitive avant"></label>
+      <label>Robot porteur<select name="robotId" id="sensorRobot" required></select></label>
+      <label>Modèle<input name="modele" maxlength="100" placeholder="Ex. SEN0193 v2.0"></label>
+      <label>Fabricant<input name="fabricant" maxlength="100" placeholder="Ex. DFRobot"></label>
+      <label>Numéro de série<input name="numeroSerie" maxlength="100"></label>
+      <label>Unité de mesure<input name="uniteMesure" required maxlength="20" placeholder="Ex. ADC (0-4095), cm"></label>
+      <label>Plage minimale<input name="plageMin" type="number" step="any" placeholder="Ex. 0"></label>
+      <label>Plage maximale<input name="plageMax" type="number" step="any" placeholder="Ex. 4095"></label>
+      <label>Précision (±, dans l'unité)<input name="precisionMesure" type="number" step="any" min="0"></label>
+      <label>État<select name="statut" id="sensorStatut"><option>Connecté</option><option>Hors ligne</option><option>Maintenance</option><option>Défectueux</option></select></label>
+      <label>Date d'installation<input name="dateInstallation" type="date"></label>
+      <label>Dernier étalonnage<input name="dateDernierEtalonnage" type="date"></label>
+      <label class="form-span">Zone d'affectation (facultatif)<select name="zoneId" id="sensorZone"></select></label>
+      <label class="form-span">Remarques<textarea name="remarques" rows="2" maxlength="500"></textarea></label>
+    </div>
+    <p class="panel-description">Le capteur est enregistré dans l'inventaire du serveur. Cela ne le connecte pas physiquement au robot. Le code doit correspondre au texte « capteurId » envoyé par l'ESP32 pour que ses mesures lui soient rattachées ; il n'est plus modifiable ensuite.</p><div class="modal-actions"><button class="button button-secondary" type="button" data-modal-cancel>Annuler</button><button class="button button-primary" type="submit" id="sensorSubmit">Enregistrer</button></div></form></dialog>
+  <dialog class="modal modal-wide" id="sensorDetailModal"><form method="dialog"><div class="modal-heading"><div><p class="section-kicker">FICHE CAPTEUR</p><h2 id="sensorDetailTitle">Capteur</h2></div><button class="modal-close" value="cancel" aria-label="Fermer">×</button></div><dl class="detail-list" id="sensorDetailList"></dl><div class="modal-actions"><button class="button button-primary" value="cancel">Fermer</button></div></form></dialog>
 </body>
 </html>

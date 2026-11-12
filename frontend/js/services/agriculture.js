@@ -1,5 +1,5 @@
 // Module 2 du backend : parcelles, zones et cultures (src/routes/parcelles.rs, zones.rs, cultures.rs).
-import { apiRequest } from "../noyau/api.js?v=20261112-3";
+import { apiRequest } from "../noyau/api.js?v=20261113-1";
 
 export const listParcels = async () => {
   const parcelles = await apiRequest("/parcelles");
@@ -53,6 +53,11 @@ export const createParcel = async parcel => {
 
 export const deleteParcel = async id => apiRequest(`/parcelles/${id}`, { method: "DELETE" });
 
+// Modification d'une parcelle (administrateur) : PUT /api/parcelles/{id}.
+export const updateParcel = async (id, { name, localisation }) => apiRequest(`/parcelles/${id}`, {
+  method: "PUT", body: JSON.stringify({ nom: name, localisation })
+});
+
 export const listZones = async () => {
   const zones = await apiRequest("/zones");
   return (zones || []).map(z => ({
@@ -83,6 +88,15 @@ export const createZone = async ({ parcelId, name, cultureId, localisation }, zo
     })
   });
 };
+
+// Modification d'une zone (administrateur) : PUT /api/zones/{id}, tous les champs modifiables envoyés.
+export const updateZone = async (id, { name, localisation, ordreParcours, parcelId, cultureId }) => apiRequest(`/zones/${id}`, {
+  method: "PUT",
+  body: JSON.stringify({ nom: name, localisation: localisation || null, ordreParcours, parcelleId: parcelId, cultureId })
+});
+
+// Suppression d'une zone vierge (administrateur) : DELETE /api/zones/{id} ; 409 si historique.
+export const deleteZone = async id => apiRequest(`/zones/${id}`, { method: "DELETE" });
 
 export const zoneLabel = zone => `${zone.name} · ${zone.parcelleNom || "Parcelle inconnue"}`;
 export const zonesOfParcel = (zones, parcelId) => zones

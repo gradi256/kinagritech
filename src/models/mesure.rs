@@ -143,7 +143,7 @@ pub struct EventAckDto {
     pub qualite: String, // "valide" ou "invalide"
 }
 
-/// Mesure enrichie du nom de zone et de parcelle (GET /api/mesures).
+/// Mesure enrichie du nom de zone et de parcelle et du capteur rattaché (GET /api/mesures).
 /// Les champs de `Mesure` restent à plat, en snake_case, comme avant.
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct MesureDetailDto {
@@ -154,4 +154,11 @@ pub struct MesureDetailDto {
     pub zone_nom: String,
     #[serde(rename = "parcelleNom")]
     pub parcelle_nom: String,
+    /// Capteur d'inventaire rattaché (phase 5) : `null` si le texte reçu ne correspond à aucun code.
+    #[serde(rename = "capteurRef")]
+    pub capteur_ref: Option<i32>,
+    #[serde(rename = "capteurCode")]
+    pub capteur_code: Option<String>,
+    #[serde(rename = "capteurLibelle")]
+    pub capteur_libelle: Option<String>,
 }

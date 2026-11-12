@@ -1,10 +1,10 @@
 // Page Utilisateurs (administrateur) : comptes, création, activation/désactivation, demandes de compte.
-import { ROLES, currentUserIdFromToken, exigerSession } from "../noyau/session.js?v=20261112-3";
-import { construireGabarit, majPastille, terminerChargement } from "../noyau/gabarit.js?v=20261112-3";
-import { $, actionButton, cell, emptyRow, notify, statusBadge } from "../noyau/dom.js?v=20261112-3";
-import { annulationSecurisee, askText, confirmer, openInformation } from "../noyau/dialogues.js?v=20261112-3";
-import { formatDateTime } from "../noyau/dates.js?v=20261112-3";
-import { createUser, decideAccountRequest, listAccountRequests, listUsers, setUserStatus } from "../services/authentification.js?v=20261112-3";
+import { ROLES, currentUserIdFromToken, exigerSession } from "../noyau/session.js?v=20261113-1";
+import { construireGabarit, majPastille, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
+import { $, actionButton, activerAffichageMotsDePasse, cell, emptyRow, notify, statusBadge } from "../noyau/dom.js?v=20261113-1";
+import { annulationSecurisee, askText, confirmer, openInformation } from "../noyau/dialogues.js?v=20261113-1";
+import { formatDateTime } from "../noyau/dates.js?v=20261113-1";
+import { createUser, decideAccountRequest, listAccountRequests, listUsers, setUserStatus } from "../services/authentification.js?v=20261113-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
 const session = exigerSession({ roles: [ROLES.ADMIN] });
@@ -145,6 +145,7 @@ async function charger() {
 
 if (session) {
   construireGabarit(session);
+  activerAffichageMotsDePasse($("#userForm"));
   renderUsers();
   brancherEcouteurs();
   charger().catch(error => notify(`Synchronisation partielle : ${error.message}`));

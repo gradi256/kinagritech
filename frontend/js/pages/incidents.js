@@ -1,13 +1,13 @@
 // Page Incidents : journal des incidents, examen et résolution.
-import { TOUS_LES_ROLES, exigerSession } from "../noyau/session.js?v=20261112-3";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261112-3";
-import { safe } from "../noyau/api.js?v=20261112-3";
-import { $, actionButton, activerRecherche, emptyRow, notify } from "../noyau/dom.js?v=20261112-3";
-import { askText, openInformation } from "../noyau/dialogues.js?v=20261112-3";
-import { formatDateTime } from "../noyau/dates.js?v=20261112-3";
-import { resolveIncident } from "../services/missions.js?v=20261112-3";
-import { listIncidents } from "../services/supervision.js?v=20261112-3";
-import { ligneIncident } from "./tableaux-communs.js?v=20261112-3";
+import { TOUS_LES_ROLES, exigerSession } from "../noyau/session.js?v=20261113-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
+import { safe } from "../noyau/api.js?v=20261113-1";
+import { $, actionButton, activerRecherche, emptyRow, notify } from "../noyau/dom.js?v=20261113-1";
+import { askText, openInformation } from "../noyau/dialogues.js?v=20261113-1";
+import { formatDateTime } from "../noyau/dates.js?v=20261113-1";
+import { resolveIncident } from "../services/missions.js?v=20261113-1";
+import { listIncidents } from "../services/supervision.js?v=20261113-1";
+import { ligneIncident } from "./tableaux-communs.js?v=20261113-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
 const session = exigerSession({ roles: TOUS_LES_ROLES });

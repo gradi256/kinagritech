@@ -1,9 +1,9 @@
 // Page Paramètres (administrateur) : préférences locales de l'interface et état des services.
-import { ROLES, exigerSession } from "../noyau/session.js?v=20261112-3";
-import { appliquerPreferences, construireGabarit, enregistrerPreferences, lirePreferences, terminerChargement } from "../noyau/gabarit.js?v=20261112-3";
-import { safe } from "../noyau/api.js?v=20261112-3";
-import { $, notify } from "../noyau/dom.js?v=20261112-3";
-import { listRobots } from "../services/missions.js?v=20261112-3";
+import { ROLES, exigerSession } from "../noyau/session.js?v=20261113-1";
+import { appliquerPreferences, construireGabarit, enregistrerPreferences, lirePreferences, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
+import { safe } from "../noyau/api.js?v=20261113-1";
+import { $, notify } from "../noyau/dom.js?v=20261113-1";
+import { listRobots } from "../services/missions.js?v=20261113-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
 const session = exigerSession({ roles: [ROLES.ADMIN] });

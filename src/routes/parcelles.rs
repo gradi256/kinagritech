@@ -1,7 +1,7 @@
 use crate::AppState;
 use crate::error::AppError;
 use crate::models::agriculture::{CreateParcelleDto, Parcelle, UpdateParcelleDto};
-use crate::security::extractor::AuthenticatedUser;
+use crate::security::extractor::{AdminUser, AuthenticatedUser};
 use axum::{
     Json,
     extract::{Path, State},
@@ -93,14 +93,15 @@ pub async fn get_parcelle_handler(
     }
 }
 
-/// Modification d'une parcelle existante
+/// Modification d'une parcelle existante (administrateur)
 /// Endpoint : PUT /api/parcelles/:id
 pub async fn update_parcelle_handler(
-    _auth: AuthenticatedUser,
+    _admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<i32>,
-    Json(payload): Json<UpdateParcelleDto>,
+    Json(corps): Json<serde_json::Value>,
 ) -> Result<Json<Parcelle>, AppError> {
+    let payload: UpdateParcelleDto = crate::routes::parse_corps(corps)?;
     payload.valider()?;
 
     let parcelle_existante: Option<Parcelle> = sqlx::query_as(

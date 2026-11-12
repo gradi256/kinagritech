@@ -1,9 +1,10 @@
 // Gabarit commun des pages internes : barre latérale (menu filtré selon le rôle, pastille des demandes
-// de compte), barre haute (fil d'Ariane, utilisateur, rôle, Déconnexion) et pied de page.
+// de compte), barre haute (fil d'Ariane, utilisateur, rôle, Déconnexion confirmée) et pied de page.
 // Le menu n'est écrit qu'ici. Chaque page contient seulement <div id="gabarit"></div> et son <main>.
-import { $, $$, el, notify } from "./dom.js?v=20261112-3";
-import { ROLES, TOUS_LES_ROLES, deconnexion, getAuthToken, lireMessageTransmis } from "./session.js?v=20261112-3";
-import { listAccountRequests } from "../services/authentification.js?v=20261112-3";
+import { $, $$, el, notify } from "./dom.js?v=20261113-1";
+import { ROLES, TOUS_LES_ROLES, deconnexion, getAuthToken, lireMessageTransmis } from "./session.js?v=20261113-1";
+import { confirmerAction } from "./dialogues.js?v=20261113-1";
+import { listAccountRequests } from "../services/authentification.js?v=20261113-1";
 
 // Entrées du menu, dans l'ordre d'affichage. `fichier` est relatif au dossier pages/.
 export const PAGES = [
@@ -69,7 +70,13 @@ function barreHaute(titre, session) {
   const menuToggle = el("button", { className: "menu-toggle", id: "menuToggle", "aria-label": "Ouvrir le menu" }, "☰");
   const logout = el("button", { className: "logout-button", id: "logoutBtn", type: "button" }, "⏻ Déconnexion");
   menuToggle.addEventListener("click", () => $("#sidebar").classList.toggle("open"));
-  logout.addEventListener("click", deconnexion);
+  // Déconnexion volontaire : confirmation (la déconnexion forcée sur 401 n'en demande pas).
+  logout.addEventListener("click", async () => {
+    const confirme = await confirmerAction({
+      titre: "Déconnexion", message: "Voulez-vous vraiment vous déconnecter ?", libelleConfirmer: "Se déconnecter"
+    });
+    if (confirme) deconnexion();
+  });
   return el("header", { className: "topbar" },
     el("div", { className: "topbar-left" }, menuToggle,
       el("div", {}, el("span", { className: "eyebrow" }, "ROBOAGRI-KIN / ESPACE DE GESTION"), el("div", { className: "breadcrumb", id: "breadcrumb" }, titre))),

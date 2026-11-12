@@ -1,13 +1,13 @@
 // Page Missions : historique, détail d'une mission et planification (SQ05).
-import { TOUS_LES_ROLES, exigerSession, roleCourant } from "../noyau/session.js?v=20261112-3";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261112-3";
-import { safe } from "../noyau/api.js?v=20261112-3";
-import { $, actionButton, activerRecherche, emptyRow, notify, remplirSelect } from "../noyau/dom.js?v=20261112-3";
-import { annulationSecurisee, openInformation } from "../noyau/dialogues.js?v=20261112-3";
-import { listParcels, listZones, zonesOfParcel } from "../services/agriculture.js?v=20261112-3";
-import { createMission, getMissionDetail, listMissions, listRobots, libelleRobot } from "../services/missions.js?v=20261112-3";
-import { incidentTypeLabel } from "../services/supervision.js?v=20261112-3";
-import { ligneMission } from "./tableaux-communs.js?v=20261112-3";
+import { TOUS_LES_ROLES, exigerSession, roleCourant } from "../noyau/session.js?v=20261113-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
+import { safe } from "../noyau/api.js?v=20261113-1";
+import { $, actionButton, activerRecherche, emptyRow, notify, remplirSelect } from "../noyau/dom.js?v=20261113-1";
+import { annulationSecurisee, openInformation } from "../noyau/dialogues.js?v=20261113-1";
+import { listParcels, listZones, zonesOfParcel } from "../services/agriculture.js?v=20261113-1";
+import { createMission, getMissionDetail, listMissions, listRobots, libelleRobot } from "../services/missions.js?v=20261113-1";
+import { incidentTypeLabel } from "../services/supervision.js?v=20261113-1";
+import { ligneMission } from "./tableaux-communs.js?v=20261113-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
 const ROLES_PAGE = TOUS_LES_ROLES;

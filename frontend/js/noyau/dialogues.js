@@ -1,6 +1,6 @@
 // Modales génériques : information, saisie de texte (commentaire, motif, résolution), confirmation,
 // et annulation sécurisée des modales de formulaire propres à chaque page.
-import { $, $$, el } from "./dom.js?v=20261112-3";
+import { $, $$, el } from "./dom.js?v=20261113-1";
 
 const entete = (kicker, titre, idTitre, attributFermer) => el("div", { className: "modal-heading" },
   el("div", {}, el("p", { className: "section-kicker" }, kicker), el("h2", { id: idTitre }, titre)),
@@ -82,6 +82,38 @@ export function askText({ title, message, label, required, confirmLabel }) {
 
 // Confirmation d'une action sensible (boîte de confirmation du navigateur, comme auparavant).
 export const confirmer = message => window.confirm(message);
+
+// Fenêtre de confirmation de l'application (déconnexion, suppression) : Annuler / action.
+function fenetreConfirmation() {
+  let dialog = $("#confirmModal");
+  if (dialog) return dialog;
+  dialog = el("dialog", { className: "modal", id: "confirmModal", "aria-labelledby": "confirmModalTitle" },
+    el("form", { id: "confirmForm", method: "dialog" },
+      entete("CONFIRMATION", "Confirmation", "confirmModalTitle", { value: "cancel" }),
+      el("p", { id: "confirmModalText", className: "modal-message" }),
+      el("div", { className: "modal-actions" },
+        el("button", { className: "button button-secondary", value: "cancel", id: "confirmModalCancel" }, "Annuler"),
+        el("button", { className: "button button-primary", value: "confirm", id: "confirmModalOk" }, "Confirmer"))));
+  document.body.append(dialog);
+  return dialog;
+}
+
+// Confirmation par modale ; résout true seulement si l'utilisateur choisit l'action.
+// Échap, « Annuler » ou × : false. Le focus initial est sur « Annuler ».
+export function confirmerAction({ titre, message, libelleConfirmer = "Confirmer", danger = false }) {
+  return new Promise(resolve => {
+    const dialog = fenetreConfirmation();
+    $("#confirmModalTitle").textContent = titre;
+    $("#confirmModalText").textContent = message;
+    const ok = $("#confirmModalOk");
+    ok.textContent = libelleConfirmer;
+    ok.classList.toggle("button-danger", danger);
+    dialog.returnValue = "";
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), { once: true });
+    dialog.showModal();
+    $("#confirmModalCancel").focus();
+  });
+}
 
 // Annulation sécurisée d'une modale de formulaire : confirmation si des valeurs ont été saisies.
 // Retourne la fonction qui mémorise les valeurs à l'ouverture.

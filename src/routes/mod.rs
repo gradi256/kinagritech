@@ -79,7 +79,9 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/zones/{id}",
-            get(zones::get_zone_handler).put(zones::update_zone_handler),
+            get(zones::get_zone_handler)
+                .put(zones::update_zone_handler)
+                .delete(zones::delete_zone_handler),
         )
         // Module 3 : Planification et Suivi des Missions (SQ05, SQ07, SQ10 & CO02)
         .route(
@@ -101,6 +103,10 @@ pub fn create_router(state: AppState) -> Router {
         .route(
             "/api/capteurs",
             get(capteurs::list_capteurs_handler).post(capteurs::create_capteur_handler),
+        )
+        .route(
+            "/api/capteurs/{id}",
+            get(capteurs::get_capteur_handler).put(capteurs::update_capteur_handler),
         )
         // Module 4 : Collecte des Mesures et Contrat ESP32 (SQ12, SQ14, SQ16 & CO02)
         .route(

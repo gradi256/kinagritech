@@ -199,3 +199,20 @@ tbody tr:hover{background:#102830!important}
 .toast{background:#102830;color:#e9fff8;border:1px solid #29cda4}
 .modal textarea{display:block;width:100%;margin-top:6px;padding:9px 10px;border:1px solid #cfd9d2;border-radius:4px;font:inherit;resize:vertical}
 .modal-message{white-space:pre-line}
+/* Phase 5 : bouton d'affichage du mot de passe (taille du champ inchangée), action dangereuse, fiche détaillée. */
+.password-field{position:relative;display:block;width:100%}
+.password-field input{width:100%;padding-right:40px!important}
+.password-toggle{position:absolute;top:50%;right:4px;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;width:32px;height:30px;padding:0;border:0;border-radius:4px;background:transparent;color:#91adae;cursor:pointer}
+.password-toggle:hover{color:#e9fff8;background:rgba(113,223,246,.08)}
+.password-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.password-toggle[aria-pressed="false"] .password-toggle-slash{display:none}
+.password-toggle[aria-pressed="true"]{color:#62f1be}
+.button-primary.button-danger{background:#ff8d95!important;border-color:#ff8d95!important;color:#07141b!important}
+.modal-wide{width:min(640px,calc(100% - 30px))}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
+.form-grid .form-span{grid-column:1/-1}
+@media(max-width:560px){.form-grid{grid-template-columns:1fr}}
+.detail-list{display:grid;grid-template-columns:minmax(120px,40%) 1fr;gap:7px 14px;margin:14px 0 0;font-size:12px}
+.detail-list dt{color:#91adae}
+.detail-list dd{margin:0;color:#e9fff8;overflow-wrap:anywhere}
+.page-heading-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}

@@ -1,6 +1,6 @@
 // Requête vers l'API : en-tête Bearer, délai maximal, enveloppe { data }, gestion du 401.
-import { DATA_CONFIG, apiBase } from "./config.js?v=20261112-3";
-import { getAuthToken, handleSessionExpired } from "./session.js?v=20261112-3";
+import { DATA_CONFIG, apiBase } from "./config.js?v=20261113-1";
+import { getAuthToken, handleSessionExpired } from "./session.js?v=20261113-1";
 
 // Chargement tolérant d'une liste pour l'affichage initial d'une page : null en cas d'échec.
 // 401 : la session expirée est déjà traitée (retour à l'accueil), inutile de répéter l'avertissement.

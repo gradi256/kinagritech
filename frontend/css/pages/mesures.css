@@ -36,3 +36,19 @@
 .measurement-scale.dynamic-scale span{position:absolute;right:0;transform:translateY(-50%);line-height:1}
 .measurement-band[hidden]{display:none}
 .gauge-zone-picker{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:600;min-width:200px}
+/* Phase 5 : schéma « Comment une mesure est prise » (HTML/CSS natif, lisible jusqu'à 400 px). */
+.measurement-flow{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.flow-steps,.flow-branches,.flow-final{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.flow-steps{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.flow-branches{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.flow-step{display:flex;gap:10px;align-items:flex-start;min-width:0;padding:11px 12px;border:1px solid #25434a;border-radius:8px;background:#09191f}
+.flow-step strong{display:block;color:#e9fff8;font-size:12px;margin-bottom:3px}
+.flow-step p{margin:0;color:#b4cdc8!important;font-size:11px;line-height:1.45}
+.flow-number{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 5px;border-radius:999px;border:1px solid #29cda4;color:#62f1be;font-size:11px;font-weight:700}
+.flow-ok{border-color:#1f6b56;background:rgba(41,205,164,.07)}
+.flow-bad{border-color:#7a2f37;background:rgba(255,141,149,.07)}
+.flow-bad .flow-number{border-color:#ff8d95;color:#ff8d95}
+.flow-human{border-color:#7a5d1f;background:rgba(255,210,122,.07)}
+.flow-human .flow-number{border-color:#ffd27a;color:#ffd27a}
+.flow-split{margin:2px 0 0;color:#91adae;font-size:11px;font-weight:600;text-align:center}
+.flow-split::before,.flow-split::after{content:"↓";margin:0 8px;color:#29cda4}
