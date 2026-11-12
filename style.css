@@ -517,3 +517,32 @@ th{background:#09191f!important;color:#91adae!important}td{color:#c5e2db!importa
 .gauge-zone-picker{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:600;min-width:200px}
 .modal textarea{display:block;width:100%;margin-top:6px;padding:9px 10px;border:1px solid #cfd9d2;border-radius:4px;font:inherit;resize:vertical}
 .modal-message{white-space:pre-line}
+/* Phase 3 : page d'accueil publique, demande de compte, demandes en attente */
+.app-shell[hidden],.landing[hidden],.landing-card[hidden],.nav-badge[hidden],.request-success[hidden]{display:none!important}
+.landing{min-height:100vh;display:flex;flex-direction:column;background:#07141b;color:#e9fff8}
+.landing-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 48px;border-bottom:1px solid #25434a;flex-wrap:wrap}
+.landing-brand{padding:0;margin:0;border:0}
+.landing-brand strong{color:#e9fff8!important}
+.landing-brand small{color:#91adae!important}
+.landing-health{font-size:11px;color:#91adae;padding:5px 10px;border:1px solid #25434a;border-radius:999px}
+.landing-health.is-ok{color:#62f1be;border-color:#1f6b56}
+.landing-health.is-down{color:#ffd27a;border-color:#7a5d1f}
+.landing-main{flex:1;width:min(1180px,100%);margin:0 auto;padding:48px 48px 40px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(320px,.9fr);gap:44px;align-items:start}
+.landing-intro h1{font-size:34px;line-height:1.15;letter-spacing:-.03em;margin:10px 0 16px;color:#e9fff8}
+.landing-lead{font-size:15px;line-height:1.7;color:#c5e2db;margin:0 0 26px;max-width:62ch}
+.landing-features{list-style:none;margin:0 0 28px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.landing-features li{display:flex;flex-direction:column;gap:5px;padding:14px 16px;background:#0d2027;border:1px solid #25434a;border-radius:9px}
+.landing-features strong{font-size:13px;color:#e9fff8}
+.landing-features span{font-size:12px;color:#91adae;line-height:1.55}
+.landing-actions{display:flex;gap:10px;flex-wrap:wrap}
+.landing-actions .button{min-height:42px;padding:0 20px;font-size:12px}
+.landing-card{background:#0d2027;border:1px solid #25434a;border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.24)}
+.landing-card h2{font-size:24px;margin:6px 0;color:#e9fff8;letter-spacing:-.03em}
+.landing-card textarea{width:100%;padding:9px 11px;border:1px solid #25434a;border-radius:4px;font:inherit;font-weight:400;resize:vertical}
+.link-button{border:0;background:none;padding:0;color:#62f1be;font:inherit;font-weight:650;text-decoration:underline;cursor:pointer}
+.request-success{margin:12px 0 0;padding:10px 11px;border-left:3px solid #29cda4;background:rgba(41,205,164,.1);color:#c5f5e4;font-size:12px;line-height:1.5}
+.landing-footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 48px;border-top:1px solid #25434a;color:#91adae;font-size:11px}
+.nav-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#29cda4;color:#07141b;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.bar-column small{font-size:9px;color:#91adae}
+@media(max-width:900px){.landing-main{grid-template-columns:1fr;padding:32px 20px}.landing-header,.landing-footer{padding-left:20px;padding-right:20px}}
+@media(max-width:600px){.landing-features{grid-template-columns:1fr}.landing-intro h1{font-size:27px}}

@@ -111,6 +111,18 @@ const dataGateway = {
     });
   },
 
+  // Demande de compte publique (sans jeton) : le compte n'existe qu'après approbation.
+  requestAccount: async ({ nom, identifiantConnexion, motDePasse, motif }) => apiRequest("/auth/demandes-compte", {
+    method: "POST", isLogin: true,
+    body: JSON.stringify({ nom, identifiantConnexion, motDePasse, ...(motif ? { motif } : {}) })
+  }),
+
+  listAccountRequests: async () => apiRequest("/demandes-compte"),
+
+  decideAccountRequest: async (id, decision, motifRejet) => apiRequest(`/demandes-compte/${id}`, {
+    method: "PATCH", body: JSON.stringify({ decision, ...(motifRejet ? { motifRejet } : {}) })
+  }),
+
   listUsers: async () => {
     return apiRequest("/utilisateurs");
   },
@@ -400,7 +412,8 @@ const permissions = {
 // Aucun jeu de données de démonstration : tout provient du serveur après connexion.
 const emptyCollections = () => ({
   users: [], parcels: [], zones: [], cultures: [], missions: [], interventions: [],
-  measurements: [], incidents: [], sensors: [], robots: [], recommendations: [], seuils: {}
+  measurements: [], incidents: [], sensors: [], robots: [], recommendations: [], seuils: {},
+  accountRequests: []
 });
 
 function loadActivePage() {
@@ -445,6 +458,7 @@ function showPage(page) {
   });
   $("#breadcrumb").textContent = titles[page];
   $("#sidebar").classList.remove("open");
+  if (page === "users" && state.role === "Administrateur" && getAuthToken()) reloadAccountRequests();
 }
 
 function refreshRoleAccess() {
@@ -583,6 +597,12 @@ async function reloadUsers() {
   renderUsers();
 }
 
+async function reloadAccountRequests() {
+  try { state.accountRequests = await dataGateway.listAccountRequests() || []; }
+  catch (error) { if (error.status !== 401) notify(`Chargement des demandes de compte impossible : ${error.message}`); }
+  renderAccountRequests();
+}
+
 async function reloadSensors() {
   try { state.sensors = await dataGateway.listSensors(); }
   catch (error) { notify(`Rechargement des capteurs impossible : ${error.message}`); }
@@ -697,6 +717,12 @@ function renderUsers() {
     const statusTd = document.createElement("td"); statusTd.append(statusBadge(u.actif ? "Actif" : "Désactivé")); row.append(statusTd);
     const actions = document.createElement("td");
     const nextActif = !u.actif;
+    // Pas de bouton « Désactiver » sur son propre compte (le serveur refuse aussi, 409).
+    if (u.actif && u.id === currentUserIdFromToken()) {
+      actions.textContent = "Votre compte";
+      row.append(actions); body.append(row);
+      return;
+    }
     actions.append(actionButton(u.actif ? "Désactiver" : "Réactiver", u.actif ? "table-action danger-text" : "table-action", async () => {
       const question = nextActif
         ? `Réactiver le compte « ${u.identifiantConnexion} » ? L'utilisateur pourra de nouveau se connecter.`
@@ -710,6 +736,59 @@ function renderUsers() {
     row.append(actions);
     body.append(row);
   });
+}
+
+// Demandes de compte (Administrateur) : en attente (Approuver / Rejeter) et historique traité.
+function renderAccountRequests() {
+  const pendingBody = $("#pendingRequestsRows"); const processedBody = $("#processedRequestsRows");
+  const pending = state.accountRequests.filter(d => d.statut === "en_attente");
+  const processed = state.accountRequests.filter(d => d.statut !== "en_attente");
+  const badge = $("#requestBadge");
+  if (badge) {
+    badge.textContent = String(pending.length);
+    badge.hidden = state.role !== "Administrateur" || pending.length === 0;
+  }
+  if (pendingBody) {
+    pendingBody.replaceChildren();
+    if (!pending.length) emptyRow(pendingBody, 5, "Aucune demande de compte en attente.");
+    pending.forEach(d => {
+      const row = document.createElement("tr");
+      [d.nom, d.identifiantConnexion, d.motif || "—", formatDateTime(d.creeLe)].forEach(value => row.append(cell(value)));
+      const actions = document.createElement("td");
+      actions.append(actionButton("Approuver", "table-action", async () => {
+        if (!window.confirm(`Approuver la demande de « ${d.identifiantConnexion} » ? Un compte gestionnaire actif sera créé.`)) return;
+        try { await dataGateway.decideAccountRequest(d.id, "approuvee"); }
+        catch (error) { return notify(`Approbation refusée par le serveur : ${error.message}`); }
+        notify(`Demande approuvée : compte gestionnaire « ${d.identifiantConnexion} » créé.`);
+        await Promise.all([reloadAccountRequests(), reloadUsers()]);
+      }));
+      actions.append(actionButton("Rejeter", "table-action danger-text", async () => {
+        const motif = await askText({
+          title: "Rejeter la demande de compte",
+          message: `Demande de « ${d.identifiantConnexion} » (${d.nom}). Aucun compte ne sera créé.`,
+          label: "Motif du rejet (obligatoire)", required: true, confirmLabel: "Rejeter la demande"
+        });
+        if (motif == null) return;
+        try { await dataGateway.decideAccountRequest(d.id, "rejetee", motif); }
+        catch (error) { return notify(`Rejet refusé par le serveur : ${error.message}`); }
+        notify(`Demande de « ${d.identifiantConnexion} » rejetée.`);
+        await reloadAccountRequests();
+      }));
+      row.append(actions); pendingBody.append(row);
+    });
+  }
+  if (processedBody) {
+    processedBody.replaceChildren();
+    if (!processed.length) emptyRow(processedBody, 6, "Aucune demande traitée pour le moment.");
+    processed.forEach(d => {
+      const row = document.createElement("tr");
+      [d.nom, d.identifiantConnexion].forEach(value => row.append(cell(value)));
+      const decisionTd = document.createElement("td");
+      decisionTd.append(statusBadge(d.statut === "approuvee" ? "Approuvée" : "Rejetée")); row.append(decisionTd);
+      [d.traitePar || "—", formatDateTime(d.traiteLe), d.motifRejet || "—"].forEach(value => row.append(cell(value)));
+      processedBody.append(row);
+    });
+  }
 }
 
 // La valeur de chaque option est l'identifiant numérique réel de la zone.
@@ -1028,7 +1107,9 @@ function renderMonthlyChart(mois) {
     if (footnote) footnote.textContent = "Aucune mission enregistrée pour le moment.";
     return;
   }
-  const maxTotal = Math.max(1, ...mois.map(m => Number(m.total) || 0));
+  // Barres = missions terminées du mois (`terminees`) ; `total` (missions enregistrées) en information secondaire.
+  const terminees = m => Number(m.terminees) || 0;
+  const maxTotal = Math.max(1, ...mois.map(terminees));
   const axisTop = Math.max(5, Math.ceil(maxTotal / 5) * 5);
   if (axis) {
     axis.replaceChildren();
@@ -1043,14 +1124,16 @@ function renderMonthlyChart(mois) {
   mois.forEach(m => {
     const column = document.createElement("div"); column.className = "bar-column";
     const bar = document.createElement("b");
-    const hauteur = Math.min(100, Math.round((Number(m.total) || 0) / axisTop * 100));
+    const hauteur = Math.min(100, Math.round(terminees(m) / axisTop * 100));
     bar.style.height = `${hauteur}%`;
-    const total = document.createElement("strong"); total.textContent = String(m.total ?? 0);
+    column.title = `${terminees(m)} mission(s) terminée(s) sur ${Number(m.total) || 0} enregistrée(s)`;
+    const done = document.createElement("strong"); done.textContent = String(terminees(m));
+    const total = document.createElement("small"); total.textContent = `sur ${Number(m.total) || 0}`;
     const label = document.createElement("span"); label.textContent = m.moisLabel || m.mois_label || m.mois;
-    column.append(bar, total, label);
+    column.append(bar, done, total, label);
     area.append(column);
   });
-  if (footnote) footnote.textContent = "Missions réellement enregistrées par mois, calculées côté serveur.";
+  if (footnote) footnote.textContent = "Missions à l'état « terminée » par mois (« sur N » : toutes les missions enregistrées du mois), calculées côté serveur.";
 }
 
 async function renderSeuilsTable() {
@@ -1381,7 +1464,7 @@ async function loadApiData() {
   await loadSeuils();
   if (!getAuthToken()) return;
 
-  if (state.role === "Administrateur") await reloadUsers();
+  if (state.role === "Administrateur") await Promise.all([reloadUsers(), reloadAccountRequests()]);
 
   renderParcels();
   renderZones();
@@ -1411,6 +1494,7 @@ async function loadApiData() {
     if (synthese.totalParcelles != null) $("#parcelCount").textContent = pad(synthese.totalParcelles);
     if (synthese.totalMissions != null) $("#missionCount").textContent = pad(synthese.totalMissions);
     if (synthese.totalMesures != null) $("#measurementCount").textContent = pad(synthese.totalMesures);
+    if (synthese.incidentsOuverts != null) $("#incidentCount").textContent = pad(synthese.incidentsOuverts);
     if (synthese.totalArrosagesManuels != null) $("#interventionTotal").textContent = String(synthese.totalArrosagesManuels);
   }
   notify("Données synchronisées avec le serveur Axum.");
@@ -1666,9 +1750,65 @@ $("#exportServerBtn").addEventListener("click", async () => {
   }
 });
 
-// Connexion sécurisée avec JWT et Backend Axum
-const loginDialog = $("#loginDialog");
+// Page d'accueil publique, connexion et demande de compte.
+// Sans session, seule la vue #accueil est affichée : l'application est masquée (attribut hidden).
+const landing = $("#accueil");
+const appShell = $("#appShell");
 const loginForm = $("#loginForm");
+const requestForm = $("#accountRequestForm");
+
+function setLoginMessage(message) {
+  const el = $("#loginMessage"); if (!el) return;
+  el.textContent = message; el.hidden = !message;
+}
+
+function setRequestFeedback(error, success) {
+  const errEl = $("#requestMessage"); const okEl = $("#requestSuccess");
+  if (errEl) { errEl.textContent = error || ""; errEl.hidden = !error; }
+  if (okEl) { okEl.textContent = success || ""; okEl.hidden = !success; }
+}
+
+// mode : "login", "request" ou null (présentation seule) ; message : affiché dans le formulaire de connexion.
+function showLanding(mode = null, message = "") {
+  appShell.hidden = true;
+  landing.hidden = false;
+  loginForm.hidden = mode !== "login";
+  requestForm.hidden = mode !== "request";
+  if (mode === "login") {
+    loginForm.reset();
+    setLoginMessage(message);
+    loginForm.querySelector("input[name=username]")?.focus();
+  }
+  if (mode === "request") requestForm.querySelector("input[name=nom]")?.focus();
+  checkServiceHealth();
+}
+
+function showApp() {
+  landing.hidden = true;
+  appShell.hidden = false;
+}
+
+$("#showLoginBtn").addEventListener("click", () => showLanding("login"));
+$("#showRequestBtn").addEventListener("click", () => { setRequestFeedback("", ""); showLanding("request"); });
+$$("[data-landing]").forEach(button => button.addEventListener("click", () => {
+  if (button.dataset.landing === "request") setRequestFeedback("", "");
+  showLanding(button.dataset.landing);
+}));
+
+// État du service (route publique GET /api/health, aucune donnée protégée).
+async function checkServiceHealth() {
+  const el = $("#landingHealth"); if (!el) return;
+  try {
+    const response = await fetch(`${DATA_CONFIG.API_BASE_URL.replace(/\/$/, "")}/health`);
+    const payload = await response.json().catch(() => null);
+    const ok = response.ok && payload?.status === "ok";
+    el.textContent = ok ? "État du service : en ligne" : "État du service : indisponible";
+    el.classList.toggle("is-ok", ok); el.classList.toggle("is-down", !ok);
+  } catch {
+    el.textContent = "État du service : injoignable";
+    el.classList.remove("is-ok"); el.classList.add("is-down");
+  }
+}
 
 loginForm.addEventListener("submit", async event => {
   event.preventDefault();
@@ -1698,50 +1838,59 @@ loginForm.addEventListener("submit", async event => {
     state.user = { nom: authResult.nom || username, identifiant: authResult.identifiantConnexion };
     renderCurrentUser();
     refreshRoleAccess();
-    loginForm.dataset.submitting = "1";
-    loginDialog.close();
+    loginForm.reset();
+    showApp();
     showPage("dashboard");
     notify(`Bienvenue ${authResult.nom || username} (${role}). Connecté à l'API.`);
   } catch (error) {
-    // 401 du login : message d'identifiants incorrects du serveur (identique pour un compte désactivé).
+    // 401 du login : message neutre du serveur (identique pour un compte désactivé ou une demande non approuvée).
     const message = error.status === 401 ? (error.message || "Identifiants incorrects.") : error.message;
     setLoginMessage(`Échec d'authentification : ${message}`);
-    notify(`Échec d'authentification : ${message}`);
     return;
   }
   loadApiData().catch(error => notify(`Synchronisation partielle : ${error.message}`));
 });
 
-loginDialog.addEventListener("cancel", event => event.preventDefault());
-loginDialog.addEventListener("close", () => {
-  if (!getAuthToken() && !sessionStorage.getItem("roboagri_demo_session") && !loginForm.dataset.submitting) {
-    loginDialog.showModal();
+requestForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  setRequestFeedback("", "");
+  if (!requestForm.reportValidity()) return;
+  const data = new FormData(requestForm);
+  const motDePasse = String(data.get("motDePasse"));
+  if (motDePasse !== String(data.get("confirmation"))) {
+    return setRequestFeedback("Les deux mots de passe saisis ne sont pas identiques.", "");
   }
+  try {
+    await dataGateway.requestAccount({
+      nom: String(data.get("nom")).trim(),
+      identifiantConnexion: String(data.get("identifiant")).trim(),
+      motDePasse,
+      motif: String(data.get("motif") || "").trim()
+    });
+  } catch (error) {
+    // 400 / 409 / 429 : message du serveur.
+    return setRequestFeedback(`Demande refusée : ${error.message}`, "");
+  }
+  requestForm.reset();
+  setRequestFeedback("", "Votre demande a été transmise. Un administrateur doit l'approuver avant que vous puissiez vous connecter.");
 });
-
-function setLoginMessage(message) {
-  const el = $("#loginMessage"); if (!el) return;
-  el.textContent = message; el.hidden = !message;
-}
 
 function clearSessionState() {
   Object.assign(state, emptyCollections());
   state.user = null;
   state.role = null;
   renderParcels(); renderZones(); renderMissions(); renderInterventions(); renderMeasurements();
-  renderIncidents(); renderSensors(); renderUsers(); refreshMissionParcelOptions(); refreshZoneParcelOptions();
+  renderIncidents(); renderSensors(); renderUsers(); renderAccountRequests(); refreshMissionParcelOptions(); refreshZoneParcelOptions();
   refreshInterventionZones(); refreshCultureOptions(); refreshMissionRobots(); refreshGaugeZones(); renderRecommendations();
   renderRobotStrip(); renderRobotsPage([]); renderActivityFeed([]); renderMonthlyChart([]); renderHumidityChart([]);
   renderSeuilsTable(); $("#seuilsHistoryRows")?.replaceChildren();
   updateDashboard(); renderCurrentUser(); refreshRoleAccess();
   ["parcelCount", "missionCount", "measurementCount", "incidentCount", "interventionTotal", "reportRobotCount"].forEach(id => { const el = $(`#${id}`); if (el) el.textContent = "—"; });
-}
-
-function openLoginDialog(message) {
-  delete loginForm.dataset.submitting;
-  loginForm.reset();
-  setLoginMessage(message || "");
-  if (!loginDialog.open) loginDialog.showModal();
+  // Fermer les fenêtres ouvertes ; la saisie de texte est annulée par son bouton pour libérer sa promesse.
+  $$("dialog[open]").forEach(dialog => {
+    const cancel = dialog.querySelector("[data-text-cancel]");
+    if (cancel) cancel.click(); else dialog.close();
+  });
 }
 
 // 401 d'un utilisateur connecté : jeton expiré ou révoqué (compte désactivé, etc.).
@@ -1751,18 +1900,24 @@ function handleSessionExpired() {
   sessionExpiredHandled = true;
   clearAuthSession();
   clearSessionState();
-  openLoginDialog("Session expirée, veuillez vous reconnecter.");
-  notify("Session expirée, veuillez vous reconnecter.");
+  showLanding("login", "Session expirée, veuillez vous reconnecter.");
 }
 
 $("#logoutBtn").addEventListener("click", () => {
   clearAuthSession();
   clearSessionState();
-  openLoginDialog("");
+  showLanding();
   notify("Vous avez été déconnecté.");
 });
 
-// Démarrage de l'application : états vides jusqu'au chargement des données serveur.
+// Le lien de la marque ne mène au tableau de bord qu'avec une session ; sinon, retour à l'accueil.
+$(".brand").addEventListener("click", event => {
+  event.preventDefault();
+  if (getAuthToken() && state.role) showPage("dashboard"); else showLanding();
+});
+
+// Démarrage : sans jeton → page d'accueil ; avec jeton → application (le premier appel API
+// valide le jeton ; un 401 renvoie à l'accueil avec le message de session expirée).
 const savedActivePage = state.activePage;
 renderParcels();
 renderZones();
@@ -1790,9 +1945,10 @@ if (getAuthToken()) {
       if (canAccess(savedActivePage)) showPage(savedActivePage);
     }
   } catch { /* utilisateur mémorisé illisible : le serveur tranchera via le jeton */ }
+  showApp();
   loadApiData().catch(error => notify(`Synchronisation partielle : ${error.message}`));
 } else {
-  openLoginDialog("");
+  showLanding();
 }
 
 // Préférences de l'interface
