@@ -22,6 +22,10 @@ impl HasConfig for AppState {
     fn config(&self) -> &Config {
         &self.config
     }
+
+    fn pool(&self) -> &DbPool {
+        &self.pool
+    }
 }
 
 pub fn create_app(pool: DbPool, config: Config) -> axum::Router {

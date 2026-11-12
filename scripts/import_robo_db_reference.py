@@ -19,6 +19,8 @@ lignes, en s'appuyant sur les tables déjà existantes.
     manuel (SQ13) ; les 2 interventions automatiques de robo.db sont ignorées
     pour ne pas introduire une fonctionnalité d'arrosage automatique absente du
     cahier des charges tel qu'implémenté côté backend.
+  - RECOMMANDATION de résultat « suffisante » ou « invalide » : le moteur du backend ne crée que
+    des recommandations d'arrosage (`arrosage_recommande`).
   - ETALONNAGE, PREDICTION : entités sans table de correspondance côté backend.
 """
 import sqlite3
@@ -93,13 +95,15 @@ def main():
         zone_map[row["codeZone"]] = cur.lastrowid
     log(f"Zones : {len(zone_map)} importées.")
 
-    # 4. Robot (réutilise le robot #1 déjà amorcé par le backend si le nom correspond,
-    #    sinon crée une nouvelle entrée)
+    # 4. Robot : le robot de référence (RoboAgri-1) est le même matériel que le robot #1
+    #    amorcé par le backend (RoboAgri-01). On le rapproche donc de celui-ci au lieu de
+    #    créer un doublon ; seuls les robots de référence sans équivalent sont créés.
+    ROBOTS_EQUIVALENTS = {"RoboAgri-1": "RoboAgri-01"}
     robot_map = {}
     for row in robo.execute("SELECT * FROM ROBOT"):
+        nom_backend = ROBOTS_EQUIVALENTS.get(row["nomRobot"], row["nomRobot"])
         existing = backend.execute(
-            "SELECT id FROM robots WHERE nom = ? OR nom LIKE ?",
-            (row["nomRobot"], row["nomRobot"] + "%"),
+            "SELECT id FROM robots WHERE nom = ?", (nom_backend,)
         ).fetchone()
         if existing:
             robot_map[row["codeRobot"]] = existing[0]
@@ -237,27 +241,26 @@ def main():
         mesure_map[row["codeMesure"]] = cur.lastrowid
     log(f"Mesures : {len(mesure_map)} importées.")
 
-    # 11. Recommandations
+    # 11. Recommandations : le moteur du backend ne crée que des lignes `arrosage_recommande`
+    #     (une mesure invalide ou suffisante n'a jamais de recommandation). On n'importe donc
+    #     que les recommandations de résultat `insuffisante`.
     n_reco = 0
+    n_reco_ignorees = 0
     for row in robo.execute("SELECT * FROM RECOMMANDATION"):
-        if row["codeMesure"] not in mesure_map:
+        if row["resultat"] != "insuffisante" or row["codeMesure"] not in mesure_map:
+            n_reco_ignorees += 1
             continue
         mesure_id = mesure_map[row["codeMesure"]]
         zone_id = backend.execute(
             "SELECT zone_id FROM mesures WHERE id = ?", (mesure_id,)
         ).fetchone()[0]
-        statut_action = {
-            "insuffisante": "arrosage_recommande",
-            "suffisante": "aucune_action",
-            "invalide": "mesure_invalide",
-        }.get(row["resultat"], "aucune_action")
         backend.execute(
             """INSERT INTO recommandations (mesure_id, zone_id, statut_action, date_heure)
-               VALUES (?, ?, ?, ?)""",
-            (mesure_id, zone_id, statut_action, row["dateReco"]),
+               VALUES (?, ?, 'arrosage_recommande', ?)""",
+            (mesure_id, zone_id, row["dateReco"]),
         )
         n_reco += 1
-    log(f"Recommandations : {n_reco} importées.")
+    log(f"Recommandations : {n_reco} importées (insuffisantes), {n_reco_ignorees} ignorées (suffisantes/invalides).")
 
     # 12. Interventions manuelles uniquement (voir docstring)
     n_interv = 0

@@ -1,14 +1,14 @@
+use crate::AppState;
 use crate::error::AppError;
 use crate::models::rapport::{
     ExportRapportDto, HistoriqueMesureDto, JournalIncidentDto, RapportSyntheseDto,
 };
 use crate::security::extractor::AuthenticatedUser;
-use crate::AppState;
 use axum::{
+    Json,
     extract::{Query, State},
     http::header,
     response::{IntoResponse, Response},
-    Json,
 };
 use serde::{Deserialize, Serialize};
 
@@ -147,7 +147,12 @@ pub async fn export_rapport_handler(
         for inc in &incidents {
             csv.push_str(&format!(
                 "{},{},\"{}\",\"{}\",\"{}\",\"{}\"\n",
-                inc.id, inc.mission_id, inc.robot_nom, inc.type_incident, inc.description, inc.horodatage
+                inc.id,
+                inc.mission_id,
+                inc.robot_nom,
+                inc.type_incident,
+                inc.description,
+                inc.horodatage
             ));
         }
 
@@ -185,7 +190,7 @@ async fn fetch_synthese(pool: &sqlx::SqlitePool) -> Result<RapportSyntheseDto, A
             (SELECT COUNT(*) FROM parcelles) AS total_parcelles,
             (SELECT COUNT(*) FROM zones) AS total_zones,
             (SELECT COUNT(*) FROM recommandations) AS total_recommandations,
-            (SELECT COUNT(*) FROM arrosages_manuels) AS total_arrosages_manuels
+            (SELECT COUNT(*) FROM arrosages_manuels WHERE statut != 'annulee') AS total_arrosages_manuels
         "#,
     )
     .fetch_one(pool)
@@ -212,7 +217,10 @@ async fn fetch_incidents(pool: &sqlx::SqlitePool) -> Result<Vec<JournalIncidentD
             r.nom AS robot_nom,
             i.type_incident,
             i.description,
-            i.horodatage
+            i.horodatage,
+            i.statut,
+            i.resolution,
+            i.resolu_le
         FROM incidents i
         JOIN missions m ON i.mission_id = m.id
         JOIN robots r ON m.robot_id = r.id
@@ -257,13 +265,12 @@ pub async fn get_missions_mensuelles_handler(
     let mut list = Vec::new();
     for (code_mois, label, default_val) in mois_config {
         let pattern = format!("%-{code_mois}-%");
-        let count_row: (i64,) = sqlx::query_as(
-            "SELECT COUNT(*) FROM missions WHERE date_creation LIKE ?"
-        )
-        .bind(&pattern)
-        .fetch_one(&state.pool)
-        .await
-        .unwrap_or((0,));
+        let count_row: (i64,) =
+            sqlx::query_as("SELECT COUNT(*) FROM missions WHERE date_creation LIKE ?")
+                .bind(&pattern)
+                .fetch_one(&state.pool)
+                .await
+                .unwrap_or((0,));
 
         let real_count = if count_total.0 > 0 {
             count_row.0
@@ -303,7 +310,7 @@ pub async fn get_activites_recentes_handler(
 
     // 1. Dernières mesures (max 2)
     let mesures: Vec<(i32, f32, String)> = sqlx::query_as(
-        "SELECT id, indice_relatif, horodatage FROM mesures ORDER BY id DESC LIMIT 2"
+        "SELECT id, indice_relatif, horodatage FROM mesures ORDER BY id DESC LIMIT 2",
     )
     .fetch_all(&state.pool)
     .await
@@ -319,12 +326,11 @@ pub async fn get_activites_recentes_handler(
     }
 
     // 2. Dernières missions (max 2)
-    let missions: Vec<(i32, String, String)> = sqlx::query_as(
-        "SELECT id, etat, date_creation FROM missions ORDER BY id DESC LIMIT 2"
-    )
-    .fetch_all(&state.pool)
-    .await
-    .unwrap_or_default();
+    let missions: Vec<(i32, String, String)> =
+        sqlx::query_as("SELECT id, etat, date_creation FROM missions ORDER BY id DESC LIMIT 2")
+            .fetch_all(&state.pool)
+            .await
+            .unwrap_or_default();
 
     for (id, etat, horo) in missions {
         let label = match etat.as_str() {
@@ -343,7 +349,7 @@ pub async fn get_activites_recentes_handler(
 
     // 3. Derniers arrosages (max 2)
     let arrosages: Vec<(i32, i32, String)> = sqlx::query_as(
-        "SELECT id, duree_minutes, date_heure FROM arrosages_manuels ORDER BY id DESC LIMIT 2"
+        "SELECT id, duree_minutes, date_heure FROM arrosages_manuels ORDER BY id DESC LIMIT 2",
     )
     .fetch_all(&state.pool)
     .await
@@ -360,7 +366,7 @@ pub async fn get_activites_recentes_handler(
 
     // 4. Derniers incidents (max 2)
     let incidents: Vec<(i32, String, String)> = sqlx::query_as(
-        "SELECT id, type_incident, horodatage FROM incidents ORDER BY id DESC LIMIT 2"
+        "SELECT id, type_incident, horodatage FROM incidents ORDER BY id DESC LIMIT 2",
     )
     .fetch_all(&state.pool)
     .await

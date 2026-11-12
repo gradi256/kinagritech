@@ -1,13 +1,13 @@
+use crate::AppState;
 use crate::error::AppError;
 use crate::models::mission::{
     EtapeMissionDetailDto, EtatMission, HeartbeatPayloadDto, HeartbeatResponseDto, Mission,
 };
 use crate::security::extractor::AuthenticatedUser;
-use crate::AppState;
 use axum::{
+    Json,
     extract::{Query, State},
     http::HeaderMap,
-    Json,
 };
 use serde::{Deserialize, Serialize};
 
@@ -190,7 +190,8 @@ pub async fn robot_heartbeat_handler(
     }
 
     // 4. Gestion des incidents (obstacle, rupture réseau, panne...)
-    let est_interruption = etat_cible == EtatMission::Interrompue || payload.type_incident.is_some();
+    let est_interruption =
+        etat_cible == EtatMission::Interrompue || payload.type_incident.is_some();
 
     if est_interruption {
         let incident_type = payload
@@ -343,6 +344,8 @@ pub struct RobotTelemetrieDto {
     #[serde(rename = "codeSerie")]
     pub code_serie: String,
     pub actif: bool,
+    /// Vrai si le robot est actif ET a donné signe de vie il y a moins de 5 minutes
+    pub connecte: bool,
     #[serde(rename = "niveauBatterie")]
     pub niveau_batterie: i32,
     #[serde(rename = "dernierePosition")]
@@ -387,14 +390,45 @@ pub async fn get_robot_telemetrie_handler(
 
     let r = match row {
         Some(r) => r,
-        None => return Err(AppError::NotFound(format!("Robot avec l'ID {robot_id} introuvable."))),
+        None => {
+            return Err(AppError::NotFound(format!(
+                "Robot avec l'ID {robot_id} introuvable."
+            )));
+        }
     };
 
     Ok(Json(robot_row_to_telemetrie(r)))
 }
 
+/// Délai (en secondes) au-delà duquel un robot sans activité est considéré hors ligne
+const SEUIL_HORS_LIGNE_SECONDES: i64 = 300;
+
+/// `derniere_activite` est stockée par SQLite (CURRENT_TIMESTAMP) en UTC, au format
+/// `YYYY-MM-DD HH:MM:SS` ; on tolère aussi le format RFC 3339.
+fn est_recent(derniere_activite: &str) -> bool {
+    let instant = chrono::NaiveDateTime::parse_from_str(derniere_activite, "%Y-%m-%d %H:%M:%S")
+        .map(|n| n.and_utc())
+        .or_else(|_| chrono::DateTime::parse_from_rfc3339(derniere_activite).map(|d| d.to_utc()));
+    match instant {
+        Ok(t) => {
+            let ecart = chrono::Utc::now().signed_duration_since(t).num_seconds();
+            ecart < SEUIL_HORS_LIGNE_SECONDES
+        }
+        Err(_) => false,
+    }
+}
+
 fn robot_row_to_telemetrie(r: RobotRow) -> RobotTelemetrieDto {
+    let connecte = r.actif && est_recent(&r.derniere_activite);
+    let statut_connexion = if !r.actif {
+        "Inactif"
+    } else if connecte {
+        "Connecté"
+    } else {
+        "Hors ligne"
+    };
     RobotTelemetrieDto {
+        connecte,
         id: r.id,
         nom: r.nom,
         code_serie: r.code_serie,
@@ -403,7 +437,7 @@ fn robot_row_to_telemetrie(r: RobotRow) -> RobotTelemetrieDto {
         derniere_position: r.derniere_position,
         force_signal: r.force_signal,
         derniere_activite: r.derniere_activite,
-        statut_connexion: if r.actif { "Connecté (Nominal)".into() } else { "Inactif".into() },
+        statut_connexion: statut_connexion.into(),
     }
 }
 
@@ -423,5 +457,7 @@ pub async fn list_robots_handler(
     .fetch_all(&state.pool)
     .await?;
 
-    Ok(Json(rows.into_iter().map(robot_row_to_telemetrie).collect()))
+    Ok(Json(
+        rows.into_iter().map(robot_row_to_telemetrie).collect(),
+    ))
 }

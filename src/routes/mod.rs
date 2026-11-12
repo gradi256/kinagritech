@@ -12,10 +12,20 @@ pub mod zones;
 
 use crate::AppState;
 use axum::{
-    routing::{get, post, put},
     Json, Router,
+    routing::{get, patch, post, put},
 };
 use serde_json::json;
+
+/// Désérialise un corps JSON déjà reçu en `Value` et convertit toute erreur de forme
+/// (champ manquant, mauvais type) en 400, au lieu du 422 par défaut d'Axum.
+pub fn parse_corps<T: serde::de::DeserializeOwned>(
+    corps: serde_json::Value,
+) -> Result<T, crate::error::AppError> {
+    serde_json::from_value(corps).map_err(|e| {
+        crate::error::AppError::BadRequest(format!("Corps de requête invalide : {e}."))
+    })
+}
 
 pub fn create_router(state: AppState) -> Router {
     Router::new()
@@ -28,6 +38,10 @@ pub fn create_router(state: AppState) -> Router {
             get(users::list_users_handler).post(users::create_user_handler),
         )
         .route("/api/utilisateurs/{id}", put(users::update_user_handler))
+        .route(
+            "/api/utilisateurs/{id}/statut",
+            patch(users::update_user_statut_handler),
+        )
         // Module 2 : Gestion Agricole (Parcelles, Zones, Cultures - SQ06 & CO02)
         .route(
             "/api/parcelles",
@@ -61,16 +75,26 @@ pub fn create_router(state: AppState) -> Router {
             get(missions::list_missions_handler).post(missions::create_mission_handler),
         )
         .route("/api/missions/{id}", get(missions::get_mission_handler))
+        .route(
+            "/api/incidents/{id}/resolution",
+            patch(missions::resoudre_incident_handler),
+        )
         .route("/api/robot/mission", get(robot::get_robot_mission_handler))
         .route("/api/robot/heartbeat", post(robot::robot_heartbeat_handler))
-        .route("/api/robot/status", get(robot::get_robot_telemetrie_handler))
+        .route(
+            "/api/robot/status",
+            get(robot::get_robot_telemetrie_handler),
+        )
         .route("/api/robots", get(robot::list_robots_handler))
         .route(
             "/api/capteurs",
             get(capteurs::list_capteurs_handler).post(capteurs::create_capteur_handler),
         )
         // Module 4 : Collecte des Mesures et Contrat ESP32 (SQ12, SQ14, SQ16 & CO02)
-        .route("/api/robot/events", post(mesures::receive_robot_event_handler))
+        .route(
+            "/api/robot/events",
+            post(mesures::receive_robot_event_handler),
+        )
         .route("/api/mesures", get(mesures::list_mesures_handler))
         .route("/api/mesures/{id}", get(mesures::get_mesure_handler))
         // Module 5 : Irrigation et Décision (SQ02, SQ03, SQ09, SQ13 & CO02)
@@ -88,9 +112,17 @@ pub fn create_router(state: AppState) -> Router {
             get(irrigation::list_recommandations_handler),
         )
         .route(
+            "/api/recommandations/{id}",
+            patch(irrigation::decider_recommandation_handler),
+        )
+        .route(
             "/api/arrosages-manuels",
             get(irrigation::list_arrosages_manuels_handler)
                 .post(irrigation::create_arrosage_manuel_handler),
+        )
+        .route(
+            "/api/arrosages-manuels/{id}/annulation",
+            patch(irrigation::annuler_arrosage_manuel_handler),
         )
         // Module 6 : Supervision, Tableaux de Bord et Rapports (SQ04, SQ08 & CO02)
         .route(
@@ -113,7 +145,10 @@ pub fn create_router(state: AppState) -> Router {
             "/api/rapports/incidents",
             get(rapports::get_journal_incidents_handler),
         )
-        .route("/api/rapports/export", get(rapports::export_rapport_handler))
+        .route(
+            "/api/rapports/export",
+            get(rapports::export_rapport_handler),
+        )
         .with_state(state)
 }
 

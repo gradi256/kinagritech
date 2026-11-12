@@ -75,7 +75,8 @@ impl MesurePayload {
         // 2. Contrôle du statut matériel de la sonde
         if let Some(ref sonde_status) = self.statut_sonde {
             let s = sonde_status.trim().to_lowercase();
-            if s == "defectueuse" || s == "hors_domaine" || s == "perimee" || s == "sans_etalonnage" {
+            if s == "defectueuse" || s == "hors_domaine" || s == "perimee" || s == "sans_etalonnage"
+            {
                 self.statut = "invalide".to_string();
                 return (
                     false,
@@ -140,4 +141,17 @@ pub struct EventAckDto {
     pub mesure_id: i32,
     pub doublon: bool,
     pub qualite: String, // "valide" ou "invalide"
+}
+
+/// Mesure enrichie du nom de zone et de parcelle (GET /api/mesures).
+/// Les champs de `Mesure` restent à plat, en snake_case, comme avant.
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
+pub struct MesureDetailDto {
+    #[serde(flatten)]
+    #[sqlx(flatten)]
+    pub mesure: Mesure,
+    #[serde(rename = "zoneNom")]
+    pub zone_nom: String,
+    #[serde(rename = "parcelleNom")]
+    pub parcelle_nom: String,
 }

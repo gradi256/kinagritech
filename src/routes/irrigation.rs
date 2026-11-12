@@ -1,20 +1,22 @@
+use crate::AppState;
 use crate::error::AppError;
 use crate::models::irrigation::{
-    ArrosageManuel, CreateArrosageManuelDto, HistoriqueSeuil, RecommandationDetailDto, Seuil,
-    SetSeuilDto,
+    AnnulationArrosageDto, ArrosageManuel, CreateArrosageManuelDto, DecisionRecommandationDto,
+    HistoriqueSeuil, RecommandationDetailDto, SetSeuilDto, Seuil,
 };
+use crate::models::user::Role;
 use crate::security::extractor::{AdminUser, AuthenticatedUser};
-use crate::AppState;
 use axum::{
+    Json,
     extract::{Path, Query, State},
     http::StatusCode,
-    Json,
 };
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize)]
 pub struct RecommandationQuery {
     pub zone_id: Option<i32>,
+    pub decision: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -39,6 +41,9 @@ pub struct ArrosageManuelDetailDto {
     pub duree_minutes: i32,
     #[serde(rename = "dateHeure")]
     pub date_heure: String,
+    pub statut: String,
+    #[serde(rename = "motifAnnulation")]
+    pub motif_annulation: Option<String>,
 }
 
 /// Configuration d'un seuil via POST /api/seuils (zoneId dans le body)
@@ -243,18 +248,35 @@ pub async fn list_recommandations_handler(
             m.indice_relatif,
             COALESCE(s.valeur_basse, 30.0) AS seuil_bas,
             r.date_heure,
-            r.statut_action
+            r.statut_action,
+            r.decision,
+            ud.nom AS decide_par,
+            r.decide_le,
+            r.commentaire
         FROM recommandations r
         JOIN zones z ON r.zone_id = z.id
         JOIN parcelles p ON z.parcelle_id = p.id
         JOIN mesures m ON r.mesure_id = m.id
         LEFT JOIN seuils s ON r.zone_id = s.zone_id
+        LEFT JOIN utilisateurs ud ON r.decide_par = ud.id
         WHERE 1=1
         "#,
     );
 
+    if let Some(ref decision) = query.decision
+        && !DECISIONS_VALIDES.contains(&decision.as_str())
+    {
+        return Err(AppError::BadRequest(
+            "Filtre 'decision' invalide : valeurs admises 'en_attente', 'validee', 'rejetee'."
+                .into(),
+        ));
+    }
+
     if query.zone_id.is_some() {
         sql.push_str(" AND r.zone_id = ?");
+    }
+    if query.decision.is_some() {
+        sql.push_str(" AND r.decision = ?");
     }
 
     sql.push_str(" ORDER BY r.id DESC");
@@ -263,10 +285,111 @@ pub async fn list_recommandations_handler(
     if let Some(zid) = query.zone_id {
         db_query = db_query.bind(zid);
     }
+    if let Some(ref decision) = query.decision {
+        db_query = db_query.bind(decision);
+    }
 
     let recommandations = db_query.fetch_all(&state.pool).await?;
 
     Ok(Json(recommandations))
+}
+
+const DECISIONS_VALIDES: [&str; 3] = ["en_attente", "validee", "rejetee"];
+
+/// Décision (validation ou rejet) d'une recommandation d'arrosage par un utilisateur.
+/// N'a AUCUN effet physique et ne crée aucune intervention : c'est un simple acquittement.
+/// Endpoint : PATCH /api/recommandations/:id
+pub async fn decider_recommandation_handler(
+    auth: AuthenticatedUser,
+    State(state): State<AppState>,
+    Path(id): Path<i32>,
+    Json(corps): Json<serde_json::Value>,
+) -> Result<Json<RecommandationDetailDto>, AppError> {
+    let payload: DecisionRecommandationDto = super::parse_corps(corps)?;
+
+    if payload.decision != "validee" && payload.decision != "rejetee" {
+        return Err(AppError::BadRequest(
+            "Le champ 'decision' doit valoir 'validee' ou 'rejetee'.".into(),
+        ));
+    }
+
+    let commentaire = payload
+        .commentaire
+        .as_deref()
+        .map(str::trim)
+        .filter(|c| !c.is_empty());
+
+    let existante: Option<(String, String)> =
+        sqlx::query_as("SELECT decision, statut_action FROM recommandations WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&state.pool)
+            .await?;
+
+    let (decision_actuelle, statut_action) = existante
+        .ok_or_else(|| AppError::NotFound(format!("Recommandation avec l'ID {id} introuvable.")))?;
+
+    if decision_actuelle != "en_attente" {
+        return Err(AppError::Conflict(format!(
+            "La recommandation #{id} a déjà fait l'objet d'une décision ('{decision_actuelle}')."
+        )));
+    }
+
+    if statut_action != "arrosage_recommande" {
+        return Err(AppError::BadRequest(
+            "Seules les recommandations d'arrosage ('arrosage_recommande') peuvent faire l'objet d'une décision."
+                .into(),
+        ));
+    }
+
+    // La clause `decision = 'en_attente'` protège contre deux décisions concurrentes.
+    let res = sqlx::query(
+        r#"
+        UPDATE recommandations
+        SET decision = ?, decide_par = ?, decide_le = CURRENT_TIMESTAMP, commentaire = ?
+        WHERE id = ? AND decision = 'en_attente'
+        "#,
+    )
+    .bind(&payload.decision)
+    .bind(auth.0.user_id)
+    .bind(commentaire)
+    .bind(id)
+    .execute(&state.pool)
+    .await?;
+
+    if res.rows_affected() == 0 {
+        return Err(AppError::Conflict(format!(
+            "La recommandation #{id} a déjà fait l'objet d'une décision."
+        )));
+    }
+
+    tracing::info!(
+        recommandation_id = id,
+        decision = %payload.decision,
+        utilisateur_id = auth.0.user_id,
+        "Décision consignée sur une recommandation d'arrosage (aucune intervention créée)."
+    );
+
+    let dto: RecommandationDetailDto = sqlx::query_as(
+        r#"
+        SELECT
+            r.id, r.mesure_id, r.zone_id, z.nom AS zone_nom, p.nom AS parcelle_nom,
+            m.indice_relatif, COALESCE(s.valeur_basse, 30.0) AS seuil_bas,
+            r.date_heure, r.statut_action, r.decision, ud.nom AS decide_par,
+            r.decide_le, r.commentaire
+        FROM recommandations r
+        JOIN zones z ON r.zone_id = z.id
+        JOIN parcelles p ON z.parcelle_id = p.id
+        JOIN mesures m ON r.mesure_id = m.id
+        LEFT JOIN seuils s ON r.zone_id = s.zone_id
+        LEFT JOIN utilisateurs ud ON r.decide_par = ud.id
+        WHERE r.id = ?
+        "#,
+    )
+    .bind(id)
+    .fetch_one(&state.pool)
+    .await?;
+
+    Ok(Json(dto))
 }
 
 /// Enregistrement d'une intervention d'arrosage physique réalisée sur le terrain
@@ -347,7 +470,9 @@ pub async fn list_arrosages_manuels_handler(
             a.utilisateur_id,
             u.nom AS utilisateur_nom,
             a.duree_minutes,
-            a.date_heure
+            a.date_heure,
+            a.statut,
+            a.motif_annulation
         FROM arrosages_manuels a
         JOIN zones z ON a.zone_id = z.id
         JOIN parcelles p ON z.parcelle_id = p.id
@@ -370,4 +495,90 @@ pub async fn list_arrosages_manuels_handler(
     let arrosages = db_query.fetch_all(&state.pool).await?;
 
     Ok(Json(arrosages))
+}
+
+/// Annulation (logique) d'une intervention d'arrosage manuel déjà consignée.
+/// Réservée à l'auteur de l'intervention ou à un administrateur.
+/// Endpoint : PATCH /api/arrosages-manuels/:id/annulation
+pub async fn annuler_arrosage_manuel_handler(
+    auth: AuthenticatedUser,
+    State(state): State<AppState>,
+    Path(id): Path<i32>,
+    Json(corps): Json<serde_json::Value>,
+) -> Result<Json<ArrosageManuelDetailDto>, AppError> {
+    let payload: AnnulationArrosageDto = super::parse_corps(corps)?;
+    let motif = payload.motif.trim();
+    if motif.is_empty() {
+        return Err(AppError::BadRequest(
+            "Le motif d'annulation ne peut pas être vide.".into(),
+        ));
+    }
+
+    let existant: Option<(i32, String)> =
+        sqlx::query_as("SELECT utilisateur_id, statut FROM arrosages_manuels WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&state.pool)
+            .await?;
+
+    let (auteur_id, statut) = existant.ok_or_else(|| {
+        AppError::NotFound(format!(
+            "Intervention d'arrosage avec l'ID {id} introuvable."
+        ))
+    })?;
+
+    if auteur_id != auth.0.user_id && auth.0.role != Role::ADMINISTRATEUR {
+        return Err(AppError::Forbidden(
+            "Seuls l'auteur de l'intervention ou un administrateur peuvent l'annuler.".into(),
+        ));
+    }
+
+    if statut == "annulee" {
+        return Err(AppError::Conflict(format!(
+            "L'intervention #{id} est déjà annulée."
+        )));
+    }
+
+    let res = sqlx::query(
+        r#"
+        UPDATE arrosages_manuels
+        SET statut = 'annulee', motif_annulation = ?, annule_par = ?, annule_le = CURRENT_TIMESTAMP
+        WHERE id = ? AND statut = 'enregistree'
+        "#,
+    )
+    .bind(motif)
+    .bind(auth.0.user_id)
+    .bind(id)
+    .execute(&state.pool)
+    .await?;
+
+    if res.rows_affected() == 0 {
+        return Err(AppError::Conflict(format!(
+            "L'intervention #{id} est déjà annulée."
+        )));
+    }
+
+    tracing::info!(
+        arrosage_id = id,
+        utilisateur_id = auth.0.user_id,
+        "Intervention d'arrosage manuel annulée."
+    );
+
+    let dto: ArrosageManuelDetailDto = sqlx::query_as(
+        r#"
+        SELECT
+            a.id, a.zone_id, z.nom AS zone_nom, p.nom AS parcelle_nom,
+            a.utilisateur_id, u.nom AS utilisateur_nom, a.duree_minutes, a.date_heure,
+            a.statut, a.motif_annulation
+        FROM arrosages_manuels a
+        JOIN zones z ON a.zone_id = z.id
+        JOIN parcelles p ON z.parcelle_id = p.id
+        JOIN utilisateurs u ON a.utilisateur_id = u.id
+        WHERE a.id = ?
+        "#,
+    )
+    .bind(id)
+    .fetch_one(&state.pool)
+    .await?;
+
+    Ok(Json(dto))
 }

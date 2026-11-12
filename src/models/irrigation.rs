@@ -80,6 +80,25 @@ pub struct RecommandationDetailDto {
     pub date_heure: String,
     #[serde(rename = "statutAction")]
     pub statut_action: String,
+    pub decision: String,
+    #[serde(rename = "decidePar")]
+    pub decide_par: Option<String>,
+    #[serde(rename = "decideLe")]
+    pub decide_le: Option<String>,
+    pub commentaire: Option<String>,
+}
+
+/// Corps de `PATCH /api/recommandations/{id}`
+#[derive(Debug, Clone, Deserialize)]
+pub struct DecisionRecommandationDto {
+    pub decision: String,
+    pub commentaire: Option<String>,
+}
+
+/// Corps de `PATCH /api/arrosages-manuels/{id}/annulation`
+#[derive(Debug, Clone, Deserialize)]
+pub struct AnnulationArrosageDto {
+    pub motif: String,
 }
 
 /// Entité ArrosageManuel (Section 5.C)

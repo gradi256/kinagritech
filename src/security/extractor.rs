@@ -1,7 +1,8 @@
 use crate::config::Config;
+use crate::db::DbPool;
 use crate::error::AppError;
 use crate::models::user::Role;
-use crate::security::jwt::{verify_jwt, Claims};
+use crate::security::jwt::{Claims, verify_jwt};
 use axum::{
     extract::FromRequestParts,
     http::{header::AUTHORIZATION, request::Parts},
@@ -9,6 +10,7 @@ use axum::{
 
 pub trait HasConfig {
     fn config(&self) -> &Config;
+    fn pool(&self) -> &DbPool;
 }
 
 /// Utilisateur authentifié via JWT
@@ -40,7 +42,20 @@ where
             })?;
 
         let claims = verify_jwt(token, &state.config().jwt_secret)?;
-        Ok(AuthenticatedUser(claims))
+
+        // Un compte désactivé après l'émission du jeton ne doit plus pouvoir l'utiliser.
+        let actif: Option<(i64,)> = sqlx::query_as("SELECT actif FROM utilisateurs WHERE id = ?")
+            .bind(claims.user_id)
+            .fetch_optional(state.pool())
+            .await
+            .map_err(AppError::DatabaseError)?;
+
+        match actif {
+            Some((1,)) => Ok(AuthenticatedUser(claims)),
+            _ => Err(AppError::Unauthorized(
+                "Compte désactivé ou introuvable : jeton refusé.".into(),
+            )),
+        }
     }
 }
 
@@ -56,8 +71,7 @@ where
     type Rejection = AppError;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let AuthenticatedUser(claims) =
-            AuthenticatedUser::from_request_parts(parts, state).await?;
+        let AuthenticatedUser(claims) = AuthenticatedUser::from_request_parts(parts, state).await?;
 
         if claims.role != Role::ADMINISTRATEUR {
             tracing::warn!(
@@ -113,9 +127,10 @@ where
             .get(AUTHORIZATION)
             .and_then(|v| v.to_str().ok())
             && let Some(bearer_key) = auth_header.strip_prefix("Bearer ")
-                && bearer_key.trim() == expected_key {
-                    return Ok(RobotToken(bearer_key.trim().to_string()));
-                }
+            && bearer_key.trim() == expected_key
+        {
+            return Ok(RobotToken(bearer_key.trim().to_string()));
+        }
 
         tracing::warn!("Requête robot sans clé secrète d'authentification.");
         Err(AppError::Unauthorized(

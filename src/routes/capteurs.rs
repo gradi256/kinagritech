@@ -1,8 +1,8 @@
+use crate::AppState;
 use crate::error::AppError;
 use crate::models::capteur::{Capteur, CreateCapteurDto};
 use crate::security::extractor::AuthenticatedUser;
-use crate::AppState;
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{Json, extract::State, http::StatusCode};
 
 /// Liste de l'inventaire des capteurs
 /// Endpoint : GET /api/capteurs
@@ -40,6 +40,17 @@ pub async fn create_capteur_handler(
         return Err(AppError::BadRequest(
             "Le code matériel et le type de capteur sont obligatoires.".into(),
         ));
+    }
+
+    // Le robot rattaché doit exister (pas de repli silencieux sur un robot inconnu)
+    let robot_existe: Option<(i32,)> = sqlx::query_as("SELECT id FROM robots WHERE id = ?")
+        .bind(robot_id)
+        .fetch_optional(&state.pool)
+        .await?;
+    if robot_existe.is_none() {
+        return Err(AppError::BadRequest(format!(
+            "Le robot avec l'ID {robot_id} n'existe pas."
+        )));
     }
 
     // Vérification d'unicité

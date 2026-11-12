@@ -71,6 +71,15 @@ pub struct Incident {
     pub type_incident: String, // "obstacle", "coupure_reseau", "arret_urgence", "panne"
     pub description: String,
     pub horodatage: String,
+    pub statut: String, // "ouvert" ou "resolu"
+    pub resolution: Option<String>,
+    pub resolu_le: Option<String>,
+}
+
+/// Corps de `PATCH /api/incidents/{id}/resolution`
+#[derive(Debug, Clone, Deserialize)]
+pub struct ResolutionIncidentDto {
+    pub resolution: String,
 }
 
 /// Élément de zone fourni dans la création de mission

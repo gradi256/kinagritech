@@ -59,7 +59,9 @@ impl CreateUtilisateurDto {
     pub fn valider(&self) -> Result<Role, AppError> {
         let nom = self.nom.trim();
         if nom.is_empty() {
-            return Err(AppError::BadRequest("Le champ 'nom' ne peut pas être vide.".into()));
+            return Err(AppError::BadRequest(
+                "Le champ 'nom' ne peut pas être vide.".into(),
+            ));
         }
         if nom.len() < 2 || nom.len() > 100 {
             return Err(AppError::BadRequest(
@@ -137,11 +139,13 @@ impl UpdateUtilisateurDto {
         }
 
         if let Some(ref mdp) = self.mot_de_passe
-            && !mdp.is_empty() && mdp.len() < 8 {
-                return Err(AppError::BadRequest(
-                    "Le mot de passe doit comporter au moins 8 caractères s'il est renseigné.".into(),
-                ));
-            }
+            && !mdp.is_empty()
+            && mdp.len() < 8
+        {
+            return Err(AppError::BadRequest(
+                "Le mot de passe doit comporter au moins 8 caractères s'il est renseigné.".into(),
+            ));
+        }
 
         match self.role.as_deref() {
             Some(r) => Role::parse_str(r).map(Some),
@@ -191,15 +195,23 @@ pub struct UtilisateurResponseDto {
     #[serde(rename = "identifiantConnexion")]
     pub identifiant_connexion: String,
     pub role: String,
+    pub actif: bool,
 }
 
-impl From<Utilisateur> for UtilisateurResponseDto {
-    fn from(u: Utilisateur) -> Self {
+impl UtilisateurResponseDto {
+    pub fn from_utilisateur(u: Utilisateur, actif: bool) -> Self {
         Self {
             id: u.id,
             nom: u.nom,
             identifiant_connexion: u.identifiant_connexion,
             role: u.role,
+            actif,
         }
     }
+}
+
+/// Corps de `PATCH /api/utilisateurs/{id}/statut`
+#[derive(Debug, Clone, Deserialize)]
+pub struct StatutUtilisateurDto {
+    pub actif: bool,
 }

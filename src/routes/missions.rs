@@ -1,15 +1,17 @@
+use crate::AppState;
 use crate::error::AppError;
 use crate::models::mission::{
-    CreateMissionDto, EtapeMissionDetailDto, Incident, MissionDetailDto,
+    CreateMissionDto, EtapeMissionDetailDto, Incident, MissionDetailDto, ResolutionIncidentDto,
 };
+use crate::models::rapport::JournalIncidentDto;
 use crate::security::extractor::AuthenticatedUser;
-use crate::AppState;
 use axum::{
+    Json,
     extract::{Path, Query, State},
     http::StatusCode,
-    Json,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 #[derive(Debug, Deserialize)]
 pub struct MissionQuery {
@@ -33,6 +35,20 @@ pub struct MissionSummaryDto {
     pub date_creation: String,
     #[serde(rename = "totalEtapes")]
     pub total_etapes: i64,
+    /// Parcelle de la première étape (null si la mission n'a aucune étape)
+    #[serde(rename = "parcelleNom")]
+    pub parcelle_nom: Option<String>,
+    /// Zones du parcours, dans l'ordre des étapes
+    #[sqlx(skip)]
+    pub zones: Vec<MissionZoneDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MissionZoneDto {
+    #[serde(rename = "zoneId")]
+    pub zone_id: i32,
+    #[serde(rename = "zoneNom")]
+    pub zone_nom: String,
 }
 
 /// Création d'une nouvelle mission robotique
@@ -57,13 +73,13 @@ pub async fn create_mission_handler(
         Some(_) => {
             return Err(AppError::BadRequest(
                 "Le robot sélectionné est actuellement inactif.".into(),
-            ))
+            ));
         }
         None => {
             return Err(AppError::BadRequest(format!(
                 "Le robot avec l'ID {} n'existe pas.",
                 payload.robot_id
-            )))
+            )));
         }
     };
 
@@ -160,7 +176,14 @@ pub async fn list_missions_handler(
             u.nom AS utilisateur_nom,
             m.etat,
             m.date_creation,
-            COUNT(e.id) AS total_etapes
+            COUNT(e.id) AS total_etapes,
+            (SELECT p.nom
+               FROM etape_missions e2
+               JOIN zones z2 ON e2.zone_id = z2.id
+               JOIN parcelles p ON z2.parcelle_id = p.id
+              WHERE e2.mission_id = m.id
+              ORDER BY e2.ordre ASC
+              LIMIT 1) AS parcelle_nom
         FROM missions m
         JOIN robots r ON m.robot_id = r.id
         JOIN utilisateurs u ON m.utilisateur_id = u.id
@@ -186,7 +209,38 @@ pub async fn list_missions_handler(
         db_query = db_query.bind(robot_id);
     }
 
-    let missions = db_query.fetch_all(&state.pool).await?;
+    let mut missions = db_query.fetch_all(&state.pool).await?;
+
+    if !missions.is_empty() {
+        // Les identifiants sont des entiers issus de la base : l'interpolation est sûre.
+        let ids = missions
+            .iter()
+            .map(|m| m.id.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let lignes: Vec<(i32, i32, String)> = sqlx::query_as(&format!(
+            r#"
+            SELECT e.mission_id, e.zone_id, z.nom
+            FROM etape_missions e
+            JOIN zones z ON e.zone_id = z.id
+            WHERE e.mission_id IN ({ids})
+            ORDER BY e.mission_id, e.ordre ASC
+            "#
+        ))
+        .fetch_all(&state.pool)
+        .await?;
+
+        let mut par_mission: HashMap<i32, Vec<MissionZoneDto>> = HashMap::new();
+        for (mission_id, zone_id, zone_nom) in lignes {
+            par_mission
+                .entry(mission_id)
+                .or_default()
+                .push(MissionZoneDto { zone_id, zone_nom });
+        }
+        for m in &mut missions {
+            m.zones = par_mission.remove(&m.id).unwrap_or_default();
+        }
+    }
 
     Ok(Json(missions))
 }
@@ -230,7 +284,11 @@ pub async fn fetch_mission_detail_by_id(
     let (id, robot_id, robot_nom, utilisateur_id, utilisateur_nom, etat, date_creation) =
         match mission_info {
             Some(m) => m,
-            None => return Err(AppError::NotFound(format!("Mission avec l'ID {id} introuvable."))),
+            None => {
+                return Err(AppError::NotFound(format!(
+                    "Mission avec l'ID {id} introuvable."
+                )));
+            }
         };
 
     let etapes: Vec<EtapeMissionDetailDto> = sqlx::query_as(
@@ -258,7 +316,7 @@ pub async fn fetch_mission_detail_by_id(
 
     let incidents: Vec<Incident> = sqlx::query_as(
         r#"
-        SELECT id, mission_id, type_incident, description, horodatage
+        SELECT id, mission_id, type_incident, description, horodatage, statut, resolution, resolu_le
         FROM incidents
         WHERE mission_id = ?
         ORDER BY id ASC
@@ -279,4 +337,81 @@ pub async fn fetch_mission_detail_by_id(
         etapes,
         incidents,
     })
+}
+
+/// Résolution d'un incident : consigne le texte de résolution et l'auteur.
+/// Endpoint : PATCH /api/incidents/:id/resolution
+pub async fn resoudre_incident_handler(
+    auth: AuthenticatedUser,
+    State(state): State<AppState>,
+    Path(id): Path<i32>,
+    Json(corps): Json<serde_json::Value>,
+) -> Result<Json<JournalIncidentDto>, AppError> {
+    let payload: ResolutionIncidentDto = super::parse_corps(corps)?;
+    let resolution = payload.resolution.trim();
+    if resolution.is_empty() {
+        return Err(AppError::BadRequest(
+            "Le texte de résolution ne peut pas être vide.".into(),
+        ));
+    }
+
+    let statut: Option<(String,)> = sqlx::query_as("SELECT statut FROM incidents WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&state.pool)
+        .await?;
+
+    match statut {
+        None => {
+            return Err(AppError::NotFound(format!(
+                "Incident avec l'ID {id} introuvable."
+            )));
+        }
+        Some((s,)) if s == "resolu" => {
+            return Err(AppError::Conflict(format!(
+                "L'incident #{id} est déjà résolu."
+            )));
+        }
+        Some(_) => {}
+    }
+
+    let res = sqlx::query(
+        r#"
+        UPDATE incidents
+        SET statut = 'resolu', resolution = ?, resolu_par = ?, resolu_le = CURRENT_TIMESTAMP
+        WHERE id = ? AND statut = 'ouvert'
+        "#,
+    )
+    .bind(resolution)
+    .bind(auth.0.user_id)
+    .bind(id)
+    .execute(&state.pool)
+    .await?;
+
+    if res.rows_affected() == 0 {
+        return Err(AppError::Conflict(format!(
+            "L'incident #{id} est déjà résolu."
+        )));
+    }
+
+    tracing::info!(
+        incident_id = id,
+        utilisateur_id = auth.0.user_id,
+        "Incident marqué comme résolu."
+    );
+
+    let dto: JournalIncidentDto = sqlx::query_as(
+        r#"
+        SELECT i.id, i.mission_id, r.nom AS robot_nom, i.type_incident, i.description,
+               i.horodatage, i.statut, i.resolution, i.resolu_le
+        FROM incidents i
+        JOIN missions m ON i.mission_id = m.id
+        JOIN robots r ON m.robot_id = r.id
+        WHERE i.id = ?
+        "#,
+    )
+    .bind(id)
+    .fetch_one(&state.pool)
+    .await?;
+
+    Ok(Json(dto))
 }

@@ -1,14 +1,16 @@
+use crate::AppState;
 use crate::error::AppError;
+use crate::models::user::Role;
 use crate::models::user::{
-    CreateUtilisateurDto, UpdateUtilisateurDto, Utilisateur, UtilisateurResponseDto,
+    CreateUtilisateurDto, StatutUtilisateurDto, UpdateUtilisateurDto, Utilisateur,
+    UtilisateurResponseDto,
 };
 use crate::security::extractor::AdminUser;
 use crate::security::password::hash_password;
-use crate::AppState;
 use axum::{
+    Json,
     extract::{Path, State},
     http::StatusCode,
-    Json,
 };
 use serde_json::json;
 
@@ -24,12 +26,11 @@ pub async fn create_user_handler(
     let identifiant = payload.identifiant_connexion.trim();
 
     // 1. Vérification explicite de doublon d'identifiant
-    let duplicate: Option<(i32,)> = sqlx::query_as(
-        "SELECT id FROM utilisateurs WHERE identifiant_connexion = ?",
-    )
-    .bind(identifiant)
-    .fetch_optional(&state.pool)
-    .await?;
+    let duplicate: Option<(i32,)> =
+        sqlx::query_as("SELECT id FROM utilisateurs WHERE identifiant_connexion = ?")
+            .bind(identifiant)
+            .fetch_optional(&state.pool)
+            .await?;
 
     if duplicate.is_some() {
         tracing::warn!(
@@ -89,7 +90,7 @@ pub async fn list_users_handler(
 ) -> Result<Json<Vec<UtilisateurResponseDto>>, AppError> {
     let utilisateurs: Vec<UtilisateurResponseDto> = sqlx::query_as(
         r#"
-        SELECT id, nom, identifiant_connexion, role
+        SELECT id, nom, identifiant_connexion, role, actif
         FROM utilisateurs
         ORDER BY id ASC
         "#,
@@ -145,7 +146,8 @@ pub async fn update_user_handler(
 
             if conflict.is_some() {
                 return Err(AppError::Conflict(
-                    "Le nouvel identifiant de connexion est déjà utilisé par un autre compte.".into(),
+                    "Le nouvel identifiant de connexion est déjà utilisé par un autre compte."
+                        .into(),
                 ));
             }
             utilisateur.identifiant_connexion = new_id_trimmed.to_string();
@@ -161,9 +163,10 @@ pub async fn update_user_handler(
     }
 
     if let Some(ref new_pass) = payload.mot_de_passe
-        && !new_pass.trim().is_empty() {
-            utilisateur.mot_de_passe_hash = hash_password(new_pass)?;
-        }
+        && !new_pass.trim().is_empty()
+    {
+        utilisateur.mot_de_passe_hash = hash_password(new_pass)?;
+    }
 
     // 3. Mise à jour en base de données
     sqlx::query(
@@ -187,5 +190,82 @@ pub async fn update_user_handler(
         "Compte utilisateur mis à jour avec succès par l'administrateur."
     );
 
-    Ok(Json(UtilisateurResponseDto::from(utilisateur)))
+    let actif: (bool,) = sqlx::query_as("SELECT actif FROM utilisateurs WHERE id = ?")
+        .bind(id)
+        .fetch_one(&state.pool)
+        .await?;
+
+    Ok(Json(UtilisateurResponseDto::from_utilisateur(
+        utilisateur,
+        actif.0,
+    )))
+}
+
+/// Active ou désactive un compte utilisateur (Réservé aux administrateurs)
+/// Endpoint : PATCH /api/utilisateurs/:id/statut
+pub async fn update_user_statut_handler(
+    admin: AdminUser,
+    State(state): State<AppState>,
+    Path(id): Path<i32>,
+    Json(corps): Json<serde_json::Value>,
+) -> Result<Json<UtilisateurResponseDto>, AppError> {
+    let payload: StatutUtilisateurDto = super::parse_corps(corps)?;
+    let cible: Option<(String, bool)> =
+        sqlx::query_as("SELECT role, actif FROM utilisateurs WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&state.pool)
+            .await?;
+
+    let (role, actif_actuel) = cible.ok_or_else(|| {
+        AppError::NotFound(format!(
+            "Aucun utilisateur trouvé avec l'identifiant ID {id}."
+        ))
+    })?;
+
+    if !payload.actif {
+        if admin.0.user_id == id {
+            return Err(AppError::Conflict(
+                "Vous ne pouvez pas désactiver votre propre compte.".into(),
+            ));
+        }
+
+        if role == Role::ADMINISTRATEUR && actif_actuel {
+            let autres: (i64,) = sqlx::query_as(
+                "SELECT COUNT(*) FROM utilisateurs WHERE role = 'administrateur' AND actif = 1 AND id != ?",
+            )
+            .bind(id)
+            .fetch_one(&state.pool)
+            .await?;
+
+            if autres.0 == 0 {
+                return Err(AppError::Conflict(
+                    "Impossible de désactiver le dernier administrateur actif.".into(),
+                ));
+            }
+        }
+    }
+
+    sqlx::query(
+        "UPDATE utilisateurs SET actif = ?, mis_a_jour_le = CURRENT_TIMESTAMP WHERE id = ?",
+    )
+    .bind(payload.actif)
+    .bind(id)
+    .execute(&state.pool)
+    .await?;
+
+    tracing::info!(
+        id = id,
+        actif = payload.actif,
+        admin_id = admin.0.user_id,
+        "Statut du compte utilisateur modifié par l'administrateur."
+    );
+
+    let utilisateur: UtilisateurResponseDto = sqlx::query_as(
+        "SELECT id, nom, identifiant_connexion, role, actif FROM utilisateurs WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_one(&state.pool)
+    .await?;
+
+    Ok(Json(utilisateur))
 }

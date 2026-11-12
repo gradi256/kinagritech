@@ -23,7 +23,7 @@ pub struct CreateCapteurDto {
     pub code: String,
     #[serde(alias = "type")]
     pub type_capteur: String,
-    #[serde(alias = "robot")]
+    #[serde(alias = "robot", alias = "robotId")]
     pub robot_id: Option<i32>,
     pub statut: Option<String>,
 }

@@ -45,6 +45,10 @@ pub struct JournalIncidentDto {
     pub type_incident: String,
     pub description: String,
     pub horodatage: String,
+    pub statut: String,
+    pub resolution: Option<String>,
+    #[serde(rename = "resoluLe")]
+    pub resolu_le: Option<String>,
 }
 
 /// Structure pour l'export global consolidé

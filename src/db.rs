@@ -1,7 +1,7 @@
 use crate::error::AppError;
 use crate::models::user::Role;
 use crate::security::password::hash_password;
-use sqlx::{sqlite::SqlitePoolOptions, Pool, Sqlite};
+use sqlx::{Pool, Sqlite, sqlite::SqlitePoolOptions};
 
 pub type DbPool = Pool<Sqlite>;
 
@@ -27,6 +27,7 @@ pub async fn init_db(database_url: &str) -> Result<DbPool, AppError> {
             identifiant_connexion TEXT NOT NULL UNIQUE,
             mot_de_passe_hash TEXT NOT NULL,
             role TEXT NOT NULL CHECK(role IN ('administrateur', 'gestionnaire')),
+            actif INTEGER NOT NULL DEFAULT 1,
             cree_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             mis_a_jour_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
@@ -173,7 +174,11 @@ pub async fn init_db(database_url: &str) -> Result<DbPool, AppError> {
             mission_id INTEGER NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
             type_incident TEXT NOT NULL,
             description TEXT NOT NULL,
-            horodatage DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            horodatage DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            statut TEXT NOT NULL DEFAULT 'ouvert' CHECK(statut IN ('ouvert','resolu')),
+            resolution TEXT,
+            resolu_par INTEGER REFERENCES utilisateurs(id),
+            resolu_le DATETIME
         );
         CREATE INDEX IF NOT EXISTS idx_incidents_mission ON incidents(mission_id);
         "#,
@@ -257,7 +262,11 @@ pub async fn init_db(database_url: &str) -> Result<DbPool, AppError> {
             mesure_id INTEGER NOT NULL REFERENCES mesures(id) ON DELETE CASCADE,
             zone_id INTEGER NOT NULL REFERENCES zones(id) ON DELETE CASCADE,
             date_heure DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            statut_action TEXT NOT NULL
+            statut_action TEXT NOT NULL,
+            decision TEXT NOT NULL DEFAULT 'en_attente' CHECK(decision IN ('en_attente','validee','rejetee')),
+            decide_par INTEGER REFERENCES utilisateurs(id),
+            decide_le DATETIME,
+            commentaire TEXT
         );
         CREATE INDEX IF NOT EXISTS idx_recom_mesure ON recommandations(mesure_id);
         CREATE INDEX IF NOT EXISTS idx_recom_zone ON recommandations(zone_id);
@@ -275,7 +284,11 @@ pub async fn init_db(database_url: &str) -> Result<DbPool, AppError> {
             zone_id INTEGER NOT NULL REFERENCES zones(id) ON DELETE CASCADE,
             utilisateur_id INTEGER NOT NULL REFERENCES utilisateurs(id),
             duree_minutes INTEGER NOT NULL CHECK(duree_minutes > 0),
-            date_heure DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            date_heure DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            statut TEXT NOT NULL DEFAULT 'enregistree' CHECK(statut IN ('enregistree','annulee')),
+            motif_annulation TEXT,
+            annule_par INTEGER REFERENCES utilisateurs(id),
+            annule_le DATETIME
         );
         CREATE INDEX IF NOT EXISTS idx_arrosage_zone ON arrosages_manuels(zone_id);
         CREATE INDEX IF NOT EXISTS idx_arrosage_user ON arrosages_manuels(utilisateur_id);
@@ -284,6 +297,9 @@ pub async fn init_db(database_url: &str) -> Result<DbPool, AppError> {
     .execute(&pool)
     .await
     .map_err(AppError::DatabaseError)?;
+
+    // Migrations de colonnes pour les bases existantes (phase 2)
+    migrate_schema(&pool).await?;
 
     // Vues de compatibilité avec le schéma de référence du cahier des charges (robo.db)
     create_robo_db_compat_views(&pool).await?;
@@ -294,6 +310,79 @@ pub async fn init_db(database_url: &str) -> Result<DbPool, AppError> {
     seed_capteurs_if_empty(&pool).await?;
 
     Ok(pool)
+}
+
+/// Colonnes ajoutées en phase 2 : (table, colonne, définition SQL pour `ALTER TABLE ADD COLUMN`).
+const PHASE2_COLUMNS: &[(&str, &str, &str)] = &[
+    (
+        "recommandations",
+        "decision",
+        "TEXT NOT NULL DEFAULT 'en_attente' CHECK(decision IN ('en_attente','validee','rejetee'))",
+    ),
+    (
+        "recommandations",
+        "decide_par",
+        "INTEGER REFERENCES utilisateurs(id)",
+    ),
+    ("recommandations", "decide_le", "DATETIME"),
+    ("recommandations", "commentaire", "TEXT"),
+    (
+        "incidents",
+        "statut",
+        "TEXT NOT NULL DEFAULT 'ouvert' CHECK(statut IN ('ouvert','resolu'))",
+    ),
+    ("incidents", "resolution", "TEXT"),
+    (
+        "incidents",
+        "resolu_par",
+        "INTEGER REFERENCES utilisateurs(id)",
+    ),
+    ("incidents", "resolu_le", "DATETIME"),
+    ("utilisateurs", "actif", "INTEGER NOT NULL DEFAULT 1"),
+    (
+        "arrosages_manuels",
+        "statut",
+        "TEXT NOT NULL DEFAULT 'enregistree' CHECK(statut IN ('enregistree','annulee'))",
+    ),
+    ("arrosages_manuels", "motif_annulation", "TEXT"),
+    (
+        "arrosages_manuels",
+        "annule_par",
+        "INTEGER REFERENCES utilisateurs(id)",
+    ),
+    ("arrosages_manuels", "annule_le", "DATETIME"),
+];
+
+/// Ajoute, de façon idempotente, les colonnes de la phase 2 aux bases créées avant
+/// celle-ci (`CREATE TABLE IF NOT EXISTS` n'ajoute jamais de colonne à une table existante).
+async fn migrate_schema(pool: &DbPool) -> Result<(), AppError> {
+    for (table, colonne, definition) in PHASE2_COLUMNS {
+        // `table` provient de la constante ci-dessus : aucune donnée externe n'est interpolée.
+        let existantes: Vec<(String,)> =
+            sqlx::query_as(&format!("SELECT name FROM pragma_table_info('{table}')"))
+                .fetch_all(pool)
+                .await
+                .map_err(AppError::DatabaseError)?;
+
+        if existantes.iter().any(|(nom,)| nom == colonne) {
+            continue;
+        }
+
+        sqlx::query(&format!(
+            "ALTER TABLE {table} ADD COLUMN {colonne} {definition}"
+        ))
+        .execute(pool)
+        .await
+        .map_err(AppError::DatabaseError)?;
+
+        tracing::info!(
+            table = *table,
+            colonne = *colonne,
+            "Migration : colonne ajoutée."
+        );
+    }
+
+    Ok(())
 }
 
 /// Vues SQL en lecture seule faisant correspondre le schéma opérationnel du backend
@@ -390,25 +479,33 @@ async fn create_robo_db_compat_views(pool: &DbPool) -> Result<(), AppError> {
                capteur_id AS codeCapteur, NULL AS codeEtalonnage
         FROM mesures;
 
-        CREATE VIEW IF NOT EXISTS RECOMMANDATION AS
+        DROP VIEW IF EXISTS RECOMMANDATION;
+        CREATE VIEW RECOMMANDATION AS
         SELECT 'RC' || printf('%03d', id) AS codeRecommandation,
-               CASE WHEN statut_action LIKE 'arrosage%' THEN 'insuffisante' ELSE 'suffisante' END AS resultat,
+               CASE
+                   WHEN statut_action = 'mesure_invalide' THEN 'invalide'
+                   WHEN statut_action LIKE 'arrosage%' THEN 'insuffisante'
+                   ELSE 'suffisante'
+               END AS resultat,
                statut_action AS libelleAvis,
                date_heure AS dateReco,
                'ME' || printf('%04d', mesure_id) AS codeMesure,
                NULL AS codeSeuil
         FROM recommandations;
 
-        CREATE VIEW IF NOT EXISTS INTERVENTION AS
+        DROP VIEW IF EXISTS INTERVENTION;
+        CREATE VIEW INTERVENTION AS
         SELECT 'IN' || printf('%03d', id) AS codeIntervention, date_heure AS dateIntervention,
                duree_minutes AS dureeReelle, 'manuelle' AS origine, NULL AS volumeEau,
                'U' || printf('%02d', utilisateur_id) AS auteur,
                'Z' || printf('%02d', zone_id) AS codeZone, NULL AS codeRecommandation
-        FROM arrosages_manuels;
+        FROM arrosages_manuels
+        WHERE statut != 'annulee';
 
-        CREATE VIEW IF NOT EXISTS INCIDENT AS
+        DROP VIEW IF EXISTS INCIDENT;
+        CREATE VIEW INCIDENT AS
         SELECT 'IC' || printf('%03d', id) AS codeIncident, type_incident AS typeIncident,
-               'moyenne' AS graviteIncident, horodatage AS dateIncident, description, NULL AS resolution,
+               'moyenne' AS graviteIncident, horodatage AS dateIncident, description, resolution,
                'M' || printf('%03d', mission_id) AS codeMission, NULL AS codeZone, NULL AS codeRobot
         FROM incidents;
         "#,

@@ -1,11 +1,11 @@
-use crate::error::AppError;
-use crate::models::mesure::{EventAckDto, Mesure, MesurePayload};
-use crate::security::extractor::{AuthenticatedUser, RobotToken};
 use crate::AppState;
+use crate::error::AppError;
+use crate::models::mesure::{EventAckDto, Mesure, MesureDetailDto, MesurePayload};
+use crate::security::extractor::{AuthenticatedUser, RobotToken};
 use axum::{
+    Json,
     extract::{Path, Query, State},
     http::StatusCode,
-    Json,
 };
 use serde::Deserialize;
 
@@ -137,12 +137,11 @@ pub async fn receive_robot_event_handler(
     // Module 5 - Séquences SQ02, SQ03, SQ09, SQ13 : Règle de décision d'irrigation
     if est_valide {
         // Recherche des seuils configurés pour la zone (ou seuils par défaut 30% / 70%)
-        let seuil_opt: Option<(f32, f32)> = sqlx::query_as(
-            "SELECT valeur_basse, valeur_haute FROM seuils WHERE zone_id = ?",
-        )
-        .bind(payload.zone_id)
-        .fetch_optional(&state.pool)
-        .await?;
+        let seuil_opt: Option<(f32, f32)> =
+            sqlx::query_as("SELECT valeur_basse, valeur_haute FROM seuils WHERE zone_id = ?")
+                .bind(payload.zone_id)
+                .fetch_optional(&state.pool)
+                .await?;
 
         let (seuil_bas, seuil_haut) = seuil_opt.unwrap_or((30.0, 70.0));
 
@@ -194,8 +193,9 @@ pub async fn receive_robot_event_handler(
         } else {
             "capteur_defectueux"
         };
-        let desc = anomalie_desc
-            .unwrap_or_else(|| "Mesure déclarée invalide ou anormale lors de la collecte.".to_string());
+        let desc = anomalie_desc.unwrap_or_else(|| {
+            "Mesure déclarée invalide ou anormale lors de la collecte.".to_string()
+        });
 
         sqlx::query(
             r#"
@@ -205,7 +205,10 @@ pub async fn receive_robot_event_handler(
         )
         .bind(payload.mission_id)
         .bind(incident_type)
-        .bind(format!("[Mesure #{mesure_id} - Zone #{}] {desc}", payload.zone_id))
+        .bind(format!(
+            "[Mesure #{mesure_id} - Zone #{}] {desc}",
+            payload.zone_id
+        ))
         .execute(&mut *tx)
         .await?;
 
@@ -254,30 +257,33 @@ pub async fn list_mesures_handler(
     _auth: AuthenticatedUser,
     State(state): State<AppState>,
     Query(query): Query<MesureFilterQuery>,
-) -> Result<Json<Vec<Mesure>>, AppError> {
+) -> Result<Json<Vec<MesureDetailDto>>, AppError> {
     let mut sql = String::from(
         r#"
-        SELECT id, version_schema, type_evenement, robot_id, boot_id, numero_sequence, 
-               mission_id, etape_id, zone_id, capteur_id, valeur_brute, indice_relatif, 
-               statut, horodatage
-        FROM mesures
+        SELECT m.id, m.version_schema, m.type_evenement, m.robot_id, m.boot_id, m.numero_sequence,
+               m.mission_id, m.etape_id, m.zone_id, m.capteur_id, m.valeur_brute, m.indice_relatif,
+               m.statut, m.horodatage,
+               z.nom AS zone_nom, p.nom AS parcelle_nom
+        FROM mesures m
+        JOIN zones z ON m.zone_id = z.id
+        JOIN parcelles p ON z.parcelle_id = p.id
         WHERE 1=1
         "#,
     );
 
     if query.mission_id.is_some() {
-        sql.push_str(" AND mission_id = ?");
+        sql.push_str(" AND m.mission_id = ?");
     }
     if query.zone_id.is_some() {
-        sql.push_str(" AND zone_id = ?");
+        sql.push_str(" AND m.zone_id = ?");
     }
     if query.statut.is_some() {
-        sql.push_str(" AND statut = ?");
+        sql.push_str(" AND m.statut = ?");
     }
 
-    sql.push_str(" ORDER BY id DESC");
+    sql.push_str(" ORDER BY m.id DESC");
 
-    let mut db_query = sqlx::query_as::<_, Mesure>(&sql);
+    let mut db_query = sqlx::query_as::<_, MesureDetailDto>(&sql);
     if let Some(m_id) = query.mission_id {
         db_query = db_query.bind(m_id);
     }
@@ -315,6 +321,8 @@ pub async fn get_mesure_handler(
 
     match mesure {
         Some(m) => Ok(Json(m)),
-        None => Err(AppError::NotFound(format!("Mesure avec l'ID {id} introuvable."))),
+        None => Err(AppError::NotFound(format!(
+            "Mesure avec l'ID {id} introuvable."
+        ))),
     }
 }
