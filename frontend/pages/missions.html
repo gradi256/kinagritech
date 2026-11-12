@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interface de gestion agricole ROBOAGRI-KIN — UCC">
+  <title>Missions · ROBOAGRI-KIN | UCC</title>
+  <link rel="stylesheet" href="../css/base.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/composants.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/pages/missions.css?v=20261112-3">
+  <script type="module" src="../js/pages/missions.js?v=20261112-3"></script>
+</head>
+<body data-page="missions" data-garde="en-cours">
+  <!-- Barre latérale, barre haute et pied de page injectés par js/noyau/gabarit.js après la garde d'accès. -->
+  <div id="gabarit"></div>
+  <main class="main-area">
+    <div class="page-container">
+        <section class="page active" id="page-missions">
+          <div class="page-heading"><div><p class="section-kicker">OPÉRATIONS</p><h1>Missions</h1><p class="page-description">Planification et suivi des missions de mesure des robots enregistrés.</p></div><button class="button button-primary" id="planMissionBtn">Planifier une mission</button></div>
+          <div class="robot-note"><strong>Robot choisi à la planification</strong><span>Une seule mission peut être exécutée à la fois par un même robot.</span></div>
+          <article class="panel"><div class="table-toolbar"><input class="search-input" data-search="missionTable" placeholder="Rechercher une mission…"><span class="plain-tag">Historique des missions</span></div><div class="table-scroll"><table id="missionTable"><thead><tr><th>Référence</th><th>Robot</th><th>Parcours</th><th>Date</th><th>État</th><th>Action</th></tr></thead><tbody id="missionRows"></tbody></table></div></article>
+        </section>
+    </div>
+  </main>
+
+  <dialog class="modal" id="missionModal"><form id="missionForm"><div class="modal-heading"><div><p class="section-kicker">PLANIFICATION</p><h2>Nouvelle mission</h2></div><button class="modal-close" type="button" data-modal-cancel aria-label="Fermer">×</button></div><label>Robot<select name="robot" id="missionRobot" required></select></label><label>Parcelle<select name="parcel" id="missionParcel" required></select></label><fieldset class="zone-picker"><legend>Zones à visiter (au moins 3, parcourues dans l'ordre de parcours)</legend><div id="missionZones" class="checkbox-grid"></div></fieldset><p class="panel-description">La mission est enregistrée sur le serveur comme « Planifiée ». Le robot choisi la récupère lors de sa prochaine connexion.</p><div class="modal-actions"><button class="button button-secondary" type="button" data-modal-cancel>Annuler</button><button class="button button-primary" id="saveMissionBtn" value="default">Enregistrer la mission</button></div></form></dialog>
+</body>
+</html>

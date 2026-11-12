@@ -10,8 +10,15 @@ correspondre à ce prompt.
 - Le backend Axum sert le frontend : `cargo run` puis `http://127.0.0.1:8080/` ouvre `frontend/index.html`, les
   fichiers sont servis tels quels depuis `frontend/`, et l'API est sur la **même origine** (`/api`).
   `DATA_CONFIG.API_BASE_URL` vaut déjà `"/api"`.
-- Aujourd'hui : un seul `index.html` (accueil, connexion, demande de compte et 13 pages internes en `<section>`
-  affichées/masquées), un seul `script.js` (~2 000 lignes) et un seul `style.css`.
+  Commits de référence : `d143265` (import du frontend par `git subtree`), `bca73a4` (service par Axum :
+  `ServeDir` en fallback, variable `FRONTEND_DIR`, défaut `frontend`). Lance le serveur depuis la racine
+  `kin_agri_tech/` pour que ce chemin relatif soit résolu ; un port libre peut être choisi via `PORT`.
+- Aujourd'hui : un seul `index.html` (vue publique `#accueil` avec présentation, connexion et demande de compte ;
+  coquille `#appShell` masquée sans session contenant 13 pages internes en `<section>` affichées/masquées par
+  `showPage`), un seul `script.js` (~2 000 lignes : `showLanding`, `showApp`, `showPage`, chargement global des
+  données à la connexion, pastille des demandes de compte en attente) et un seul `style.css`.
+  Les liens actuels utilisent des paramètres de cache (`?v=20261112-2`) : conserve ce principe avec une nouvelle
+  valeur commune à tous les fichiers.
 - À lire avant d'écrire : `frontend/index.html`, `frontend/script.js`, `frontend/style.css`,
   `orchestration/contrats-api-phase2.md` (sections Phase 2 et Phase 3), `src/routes/mod.rs` (liste des routes).
 

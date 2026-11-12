@@ -1,0 +1,74 @@
+/* ROBOAGRI-KIN — Règles propres à la page rapports.
+   Ordre des règles conservé depuis l'ancien style.css (les surcharges successives en dépendent). */
+.reports-grid{grid-template-columns:minmax(0,1.5fr) minmax(260px,.8fr)}
+.bar-chart{height:235px;display:flex;gap:13px;padding:8px 4px 0}
+.bar-axis{display:flex;flex-direction:column;justify-content:space-between;height:190px;padding:0 0 23px;color:#89928b;font-size:9px}
+.bar-chart-area{position:relative;flex:1;display:flex;align-items:stretch;justify-content:space-around;height:215px;padding:0 10px}
+.bar-grid{position:absolute;inset:0 0 25px;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+.bar-grid i{border-top:1px solid #edf0ed}
+.bar-column{position:relative;z-index:1;width:10%;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;gap:8px;height:100%;font-size:9px;color:#778279}
+.bar-column b{display:block;width:min(27px,70%);background:#52745e;border:1px solid #456650;min-height:3px}
+.report-number{display:block;font-size:46px;line-height:1.2;color:var(--green-950);font-weight:650;margin:25px 0 3px}
+.report-caption{font-size:10px;color:#778279}
+@media(max-width:1100px){
+  .reports-grid{grid-template-columns:1fr}
+}
+@media(max-width:420px){
+  .bar-column b{width:19px}
+}
+.bar-chart{height:270px;gap:14px;padding:12px 5px 0}
+.bar-axis{height:220px;padding-bottom:30px;color:#7b877d;font-size:10px}
+.bar-chart-area{height:245px;padding:0 12px}
+.bar-grid{inset:0 0 31px}
+.bar-grid i{border-top:1px dashed #e3e9e3}
+.bar-column{width:12%;gap:6px;color:#647168;font-size:10px}
+.bar-column b{width:min(34px,68%);min-height:5px;border:0;border-radius:4px 4px 0 0;background:linear-gradient(180deg,#6f9c76 0%,#2d6945 100%);box-shadow:0 2px 4px rgba(32,82,56,.12)}
+.bar-column strong{font-size:10px;color:#304b38;font-weight:700}
+.bar-column span{font-size:10px;color:#758078}
+.report-chart-panel{min-width:0}
+.report-number{color:var(--green-900);font-size:50px}
+.report-summary-note{margin-top:16px;line-height:1.65}
+@media(max-width:760px){
+  .bar-chart{height:245px}
+  .bar-axis{height:195px}
+  .bar-chart-area{height:220px}
+}
+.report-number{color:var(--blue-950)}
+.bar-column b{background:linear-gradient(180deg,#62a2c7 0%,var(--blue-800) 100%);border:0}
+.bar-column strong{color:var(--blue-950)}
+.report-number{color:var(--blue-950)}
+.bar-chart{height:270px}
+.bar-axis{color:#526779;font-size:10px}
+.bar-grid i{border-color:#dce6ed}
+.bar-column{color:#526779;font-size:10px}
+.bar-column b{background:linear-gradient(180deg,#72afd0 0%,#21658f 100%);border:0;border-radius:5px 5px 0 0;box-shadow:0 2px 5px rgba(33,101,143,.15)}
+.bar-column strong{color:#102f50;font-size:11px}
+.bar-column span{color:#526779;font-size:10px}
+.report-caption{color:#526779;font-size:11px}
+.decision-chart-layout{display:flex;align-items:center;gap:24px;min-height:190px}
+.decision-donut{width:158px;height:158px;flex:0 0 158px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#39734b 0 33.33%,#3287b5 33.33% 66.66%,#91a9bb 66.66% 100%);position:relative}
+.decision-donut:before{content:"";position:absolute;inset:22px;border-radius:50%;background:#fff}
+.decision-donut>div{position:relative;display:flex;flex-direction:column;align-items:center}
+.decision-donut strong{font-size:27px;color:#102f50;line-height:1.1}
+.decision-donut span{font-size:10px;color:#526779}
+.decision-legend{display:grid;gap:13px;flex:1}
+.decision-legend>div{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:8px;font-size:11px;color:#40596c}
+.decision-legend strong{color:#203c52}
+.decision-dot{width:9px;height:9px;border-radius:50%}
+.decision-low{background:#91a9bb}
+.decision-mid{background:#3287b5}
+.decision-high{background:#39734b}
+@media(max-width:760px){
+  .decision-chart-layout{gap:18px;flex-wrap:wrap}
+  .decision-donut{width:132px;height:132px;flex-basis:132px}
+}
+.report-card{background:linear-gradient(145deg,#0d2027,#0b1c23);color:#e9fff8;border:1px solid #25434a;border-radius:18px;box-shadow:0 12px 34px rgba(0,0,0,.18)}
+.report-panel{background-color:#0d2027!important;color:#e9fff8!important;border-color:#25434a!important}
+.report-number,.bar-column{color:#e9fff8}
+.report-caption{color:#91adae!important}
+.decision-donut:before{background:#0d2027}
+.decision-donut strong{color:#e9fff8}
+.decision-donut span{color:#91adae}
+.bar-column strong,.bar-column span,.bar-axis span{color:#c5e2db!important}
+.decision-legend strong,.decision-legend span{color:#e9fff8!important}
+.bar-column small{font-size:9px;color:#91adae}

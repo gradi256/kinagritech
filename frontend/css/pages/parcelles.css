@@ -1,0 +1,4 @@
+/* ROBOAGRI-KIN — Règles propres à la page parcelles.
+   Ordre des règles conservé depuis l'ancien style.css (les surcharges successives en dépendent). */
+#parcelTable{min-width:760px}
+#parcelTable td:last-child{white-space:nowrap}

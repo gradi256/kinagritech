@@ -1,0 +1,38 @@
+/* ROBOAGRI-KIN — Règles propres à la page mesures.
+   Ordre des règles conservé depuis l'ancien style.css (les surcharges successives en dépendent). */
+.measurement-chart-panel{margin-bottom:16px}
+.measurement-chart-layout{display:grid;grid-template-columns:minmax(220px,1.1fr) minmax(210px,.9fr);gap:30px;align-items:center}
+.measurement-chart{display:grid;grid-template-columns:36px 1fr;gap:12px;min-height:205px;padding:8px 8px 8px 0}
+.measurement-scale{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;color:#526779;font-size:10px;font-weight:600;padding:0 0 1px}
+.measurement-track{position:relative;height:205px;border:1px solid #d8e3eb;border-radius:8px;overflow:hidden;background:#fff}
+.measurement-band{position:absolute;left:0;right:0}
+.band-high{top:0;height:30%;background:rgba(57,115,75,.13);border-bottom:1px dashed #78a58a}
+.band-middle{top:30%;height:40%;background:rgba(50,135,181,.07);border-bottom:1px dashed #8eb3ca}
+.band-low{bottom:0;height:30%;background:rgba(145,169,187,.15)}
+.measurement-marker{position:absolute;left:50%;width:13px;height:13px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #17466d;background:#3287b5;transform:translate(-50%,-50%);z-index:2}
+.marker-one{top:24%}
+.measurement-legend{display:grid;gap:16px}
+.measurement-legend>div{display:flex;align-items:center;gap:11px}
+.legend-swatch{width:13px;height:13px;border-radius:4px;flex:0 0 13px}
+.swatch-low{background:#91a9bb}
+.swatch-mid{background:#68a6c6}
+.swatch-high{background:#39734b}
+.measurement-legend span{display:flex;flex-direction:column;gap:2px}
+.measurement-legend strong{font-size:11px;color:#203c52}
+.measurement-legend small{font-size:10px;color:#526779}
+@media(max-width:760px){
+  .measurement-chart-layout{grid-template-columns:1fr;gap:18px}
+  .measurement-chart{min-height:180px}
+  .measurement-track{height:180px}
+}
+.measurement-track{background:#09191f}
+.band-high{background:rgba(57,115,75,.28)}
+.band-middle{background:rgba(50,135,181,.16)}
+.band-low{background:rgba(145,169,187,.2)}
+.measurement-scale span{color:#91adae!important}
+.measurement-legend strong{color:#e9fff8!important}
+.measurement-legend small,.measurement-legend span small{color:#91adae!important}
+.measurement-scale.dynamic-scale{position:relative;display:block;height:100%}
+.measurement-scale.dynamic-scale span{position:absolute;right:0;transform:translateY(-50%);line-height:1}
+.measurement-band[hidden]{display:none}
+.gauge-zone-picker{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:600;min-width:200px}

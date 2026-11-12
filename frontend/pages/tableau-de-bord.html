@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interface de gestion agricole ROBOAGRI-KIN — UCC">
+  <title>Tableau de bord · ROBOAGRI-KIN | UCC</title>
+  <link rel="stylesheet" href="../css/base.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/composants.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/pages/tableau-de-bord.css?v=20261112-3">
+  <script type="module" src="../js/pages/tableau-de-bord.js?v=20261112-3"></script>
+</head>
+<body data-page="tableau-de-bord" data-garde="en-cours">
+  <!-- Barre latérale, barre haute et pied de page injectés par js/noyau/gabarit.js après la garde d'accès. -->
+  <div id="gabarit"></div>
+  <main class="main-area">
+    <div class="page-container">
+        <section class="page active" id="page-dashboard">
+          <div class="page-heading"><div><p class="section-kicker">SYNTHÈSE</p><h1>Tableau de bord</h1><p class="page-description">Vue générale des activités agricoles et du fonctionnement du système.</p></div><span class="demo-label" id="dashboardModeLabel">Connexion en cours…</span></div>
+          <div class="robot-strip"><div class="robot-ident"><span class="robot-indicator" id="robotStripIndicator"></span><div><small>ROBOT ENREGISTRÉ</small><strong id="robotStripName">—</strong></div></div><div class="robot-detail"><span class="field-label">État du robot</span><strong class="status status-neutral" id="robotStripStatus">À vérifier</strong></div><div class="robot-detail"><span class="field-label">Dernière activité</span><strong id="robotStripActivity">—</strong></div><div class="robot-detail"><span class="field-label">Équipement</span><strong id="robotStripCount">—</strong></div><a class="text-button" href="robots.html">Voir la fiche →</a></div>
+          <div class="metric-grid">
+            <article class="metric"><span class="metric-name">Parcelles enregistrées</span><strong id="parcelCount">—</strong><small>Référentiel agricole</small></article>
+            <article class="metric"><span class="metric-name">Missions enregistrées</span><strong id="missionCount">—</strong><small>Historique serveur</small></article>
+            <article class="metric"><span class="metric-name">Mesures reçues</span><strong id="measurementCount">—</strong><small>Mesures enregistrées</small></article>
+            <article class="metric"><span class="metric-name">Incidents ouverts</span><strong id="incidentCount">—</strong><small>À examiner</small></article>
+          </div>
+          <div class="content-grid dashboard-grid">
+            <article class="panel chart-panel"><div class="panel-heading"><div><p class="section-kicker">SUIVI AGRONOMIQUE</p><h2>Évolution de l'indice d'humidité</h2><p class="panel-description" id="humidityChartSubtitle">Dernières mesures reçues</p></div><span class="plain-tag">Indice / 100</span></div>
+              <div class="chart-legend"><span><i class="legend-dot"></i>Indice mesuré</span><span><i class="legend-line"></i>Repère bas par défaut : 30</span><span><i class="legend-line upper"></i>Repère haut par défaut : 70</span></div>
+              <div class="line-chart-wrap"><svg class="line-chart" viewBox="0 0 760 310" role="img" aria-label="Évolution réelle de l'indice d'humidité sur les dernières mesures reçues, avec seuils de décision" id="humidityChart">
+                <defs><linearGradient id="humidityFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#3f8056" stop-opacity=".22"/><stop offset="100%" stop-color="#3f8056" stop-opacity=".015"/></linearGradient></defs>
+                <rect x="72" y="48" width="640" height="61" class="chart-zone-high"/><rect x="72" y="109" width="640" height="82" class="chart-zone-mid"/><rect x="72" y="191" width="640" height="61" class="chart-zone-low"/>
+                <g class="grid-lines"><line x1="72" y1="48" x2="712" y2="48"/><line x1="72" y1="109" x2="712" y2="109"/><line x1="72" y1="150" x2="712" y2="150"/><line x1="72" y1="191" x2="712" y2="191"/><line x1="72" y1="252" x2="712" y2="252"/></g>
+                <g class="chart-y-labels"><text x="58" y="52">100</text><text x="58" y="113">70</text><text x="58" y="154">50</text><text x="58" y="195">30</text><text x="58" y="256">0</text></g>
+                <line x1="72" y1="109" x2="712" y2="109" class="threshold-high"/><line x1="72" y1="191" x2="712" y2="191" class="threshold-low"/>
+                <path d="" class="chart-area-fill" id="humidityAreaFill"/>
+                <path d="" class="chart-area-line" id="humidityAreaLine"/>
+                <g class="chart-points" id="humidityPoints"></g><g class="chart-value-labels" id="humidityValueLabels"></g>
+                <g class="chart-x-labels" id="humidityXLabels"></g>
+                <text x="705" y="102" class="threshold-label" text-anchor="end">Seuil 70</text><text x="705" y="184" class="threshold-label" text-anchor="end">Seuil 30</text>
+                <text x="392" y="150" text-anchor="middle" id="humidityEmptyLabel" class="threshold-label" style="display:none">Aucune mesure disponible pour le moment</text>
+              </svg></div>
+              <p class="chart-footnote" id="humidityChartFootnote">L'indice de 0 à 100 est une échelle de décision. Il ne représente pas un pourcentage réel d'humidité.</p>
+            </article>
+            <article class="panel activity-panel"><div class="panel-heading"><div><p class="section-kicker">JOURNAL</p><h2>Activité récente</h2><p class="panel-description">Derniers événements enregistrés sur le serveur</p></div></div><ul class="activity-list" id="activityList"><li><span class="activity-time">—</span><div><strong>Aucune activité chargée</strong><small>Les événements s\'afficheront après connexion.</small></div></li></ul></article>
+          </div>
+        </section>
+    </div>
+  </main>
+
+</body>
+</html>

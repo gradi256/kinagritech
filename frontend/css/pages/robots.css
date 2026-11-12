@@ -1,0 +1,18 @@
+/* ROBOAGRI-KIN — Règles propres à la page robots.
+   Ordre des règles conservé depuis l'ancien style.css (les surcharges successives en dépendent). */
+.robot-profile{margin-bottom:16px}
+.robot-profile-head{display:flex;align-items:center;gap:15px}
+.robot-emblem{width:48px;height:48px;border:1px solid #cad6cd;background:#f4f7f4;display:grid;place-items:center;color:var(--green-900);font-weight:800}
+.robot-profile-head .status{margin-left:auto}
+.robot-specs{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.robot-specs div{display:flex;flex-direction:column;gap:5px}
+.robot-specs small{font-size:9px;color:#89928b}
+.robot-specs strong{font-size:10px;font-weight:600}
+@media(max-width:760px){
+  .robot-specs{grid-template-columns:1fr 1fr}
+}
+.robot-emblem{border:2px solid var(--ucc-accent-blue);background:#fff;border-radius:50%;width:54px;height:54px}
+.robot-emblem{border-radius:12px;background:#f8faf6}
+.robot-emblem{border-color:var(--ucc-accent-blue);color:var(--blue-900);background:#f0f6fa}
+.robot-specs small{color:#526779;font-size:10px}
+.robot-emblem{border:1px solid #c7dce9;border-radius:10px;background:#edf4f8;color:#17466d}

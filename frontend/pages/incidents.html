@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interface de gestion agricole ROBOAGRI-KIN — UCC">
+  <title>Incidents · ROBOAGRI-KIN | UCC</title>
+  <link rel="stylesheet" href="../css/base.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/composants.css?v=20261112-3">
+  <script type="module" src="../js/pages/incidents.js?v=20261112-3"></script>
+</head>
+<body data-page="incidents" data-garde="en-cours">
+  <!-- Barre latérale, barre haute et pied de page injectés par js/noyau/gabarit.js après la garde d'accès. -->
+  <div id="gabarit"></div>
+  <main class="main-area">
+    <div class="page-container">
+        <section class="page active" id="page-incidents">
+          <div class="page-heading"><div><p class="section-kicker">SÉCURITÉ</p><h1>Incidents</h1><p class="page-description">Suivi des anomalies qui provoquent l'arrêt sécurisé d'un robot.</p></div><span class="plain-tag">Incidents enregistrés</span></div>
+          <article class="panel"><div class="table-toolbar"><input class="search-input" data-search="incidentTable" placeholder="Rechercher un incident…"></div><div class="table-scroll"><table id="incidentTable"><thead><tr><th>Référence</th><th>Robot</th><th>Type</th><th>Date</th><th>État</th><th>Action</th></tr></thead><tbody id="incidentRows"></tbody></table></div></article>
+          <p class="information-note">Le redémarrage du robot exige une action explicite d'un utilisateur autorisé.</p>
+        </section>
+    </div>
+  </main>
+
+</body>
+</html>

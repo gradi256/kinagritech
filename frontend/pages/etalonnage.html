@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interface de gestion agricole ROBOAGRI-KIN — UCC">
+  <title>Étalonnage et seuils · ROBOAGRI-KIN | UCC</title>
+  <link rel="stylesheet" href="../css/base.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/composants.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/pages/etalonnage.css?v=20261112-3">
+  <script type="module" src="../js/pages/etalonnage.js?v=20261112-3"></script>
+</head>
+<body data-page="etalonnage" data-garde="en-cours">
+  <!-- Barre latérale, barre haute et pied de page injectés par js/noyau/gabarit.js après la garde d'accès. -->
+  <div id="gabarit"></div>
+  <main class="main-area">
+    <div class="page-container">
+        <section class="page active" id="page-calibration">
+          <div class="page-heading"><div><p class="section-kicker">PARAMÈTRES AGRONOMIQUES</p><h1>Étalonnage et seuils</h1><p class="page-description">Valeurs de référence et seuils de décision associés aux zones.</p></div><span class="plain-tag">Administrateur · Gestionnaire</span></div>
+          <div class="content-grid calibration-grid"><article class="panel"><div class="panel-heading"><div><p class="section-kicker">SEUILS INITIAUX</p><h2>Interprétation de l'indice</h2></div><span class="status status-neutral">À confirmer après étalonnage</span></div><div class="table-scroll"><table><thead><tr><th>Indice</th><th>Interprétation</th><th>Décision</th></tr></thead><tbody><tr><td>Inférieur à 30</td><td>Humidité insuffisante</td><td>Recommandation enregistrée</td></tr><tr><td>De 30 à 70</td><td>Zone intermédiaire</td><td>Aucune action</td></tr><tr><td>Supérieur à 70</td><td>Humidité suffisante</td><td>Aucune action</td></tr></tbody></table></div></article><article class="panel formula-panel"><p class="section-kicker">FORMULE DE CALCUL</p><h2>Indice d'humidité</h2><div class="formula">I = 100 × <span>(r − r<sub>sec</sub>)</span><br><span class="fraction-line">(r<sub>humide</sub> − r<sub>sec</sub>)</span></div><p class="panel-description">L'indice est une échelle de décision de 0 à 100. Il ne correspond pas directement à un pourcentage réel d'humidité.</p></article></div>
+          <article class="panel"><div class="panel-heading"><div><p class="section-kicker">RÉGLAGE PAR ZONE</p><h2>Seuils réels par zone</h2><p class="panel-description">Modification réservée à l'Administrateur. Chaque enregistrement est historisé dans le journal des seuils.</p></div></div><div class="table-scroll"><table id="seuilsTable"><thead><tr><th>Zone</th><th>Seuil bas (indice)</th><th>Seuil haut (indice)</th><th>Action</th></tr></thead><tbody id="seuilsRows"></tbody></table></div><p class="information-note" id="seuilsNote">Connectez-vous en tant qu'Administrateur pour modifier les seuils par zone.</p></article>
+          <article class="panel"><div class="panel-heading"><div><p class="section-kicker">TRAÇABILITÉ</p><h2>Journal des modifications</h2><p class="panel-description">Historique complet des changements de seuils, avec l'auteur et les anciennes/nouvelles valeurs.</p></div></div><div class="table-scroll"><table id="seuilsHistoryTable"><thead><tr><th>Zone</th><th>Auteur</th><th>Ancien seuil</th><th>Nouveau seuil</th><th>Date</th></tr></thead><tbody id="seuilsHistoryRows"></tbody></table></div></article>
+        </section>
+    </div>
+  </main>
+
+</body>
+</html>

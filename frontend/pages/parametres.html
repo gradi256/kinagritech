@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interface de gestion agricole ROBOAGRI-KIN — UCC">
+  <title>Paramètres · ROBOAGRI-KIN | UCC</title>
+  <link rel="stylesheet" href="../css/base.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/composants.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/pages/parametres.css?v=20261112-3">
+  <script type="module" src="../js/pages/parametres.js?v=20261112-3"></script>
+</head>
+<body data-page="parametres" data-garde="en-cours">
+  <!-- Barre latérale, barre haute et pied de page injectés par js/noyau/gabarit.js après la garde d'accès. -->
+  <div id="gabarit"></div>
+  <main class="main-area">
+    <div class="page-container">
+        <section class="page active" id="page-settings">
+          <div class="page-heading"><div><p class="section-kicker">CONFIGURATION DE L'APPLICATION</p><h1>Paramètres</h1><p class="page-description">Informations générales, préférences d'affichage et configuration des services.</p></div><span class="plain-tag">Administrateur</span></div>
+          <div class="content-grid"><article class="panel"><p class="section-kicker">INFORMATIONS GÉNÉRALES</p><h2>Identité du système</h2><label class="settings-field">Nom de l'application<input id="settingAppName" value="ROBOAGRI-KIN" maxlength="80"></label><label class="settings-field">Établissement<input id="settingInstitution" value="Université Catholique du Congo" maxlength="120"></label><label class="settings-field">Version de l'interface<input value="Frontend connecté (phase 2)" disabled></label></article><article class="panel"><p class="section-kicker">PRÉFÉRENCES</p><h2>Préférences d'affichage</h2><label class="settings-check"><input id="settingCompact" type="checkbox"> Affichage compact des tableaux</label><p class="panel-description">Les confirmations des actions sensibles (suppression, annulation) restent obligatoires pour protéger l'historique.</p><div class="summary-rule"></div><p class="section-kicker">CONFIGURATION DES SERVICES</p><div class="summary-stat-row"><span>Mode des données</span><strong>API connectée (Axum)</strong></div><div class="summary-stat-row"><span>Base de données</span><strong>SQLite, connectée</strong></div><div class="summary-stat-row"><span>Robots</span><strong id="settingsRobotsStatus">—</strong></div><div class="summary-stat-row"><span>Service IA</span><strong>Non connecté</strong></div><div class="modal-actions"><button class="button button-primary" id="saveSettingsBtn" type="button">Enregistrer les préférences</button></div></article></div>
+          <p class="information-note">Cette page configure uniquement les préférences locales de l'interface. Les adresses serveur, secrets et identifiants techniques devront être gérés de façon sécurisée côté serveur, jamais stockés dans le navigateur.</p>
+        </section>
+    </div>
+  </main>
+
+</body>
+</html>

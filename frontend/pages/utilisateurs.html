@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interface de gestion agricole ROBOAGRI-KIN — UCC">
+  <title>Utilisateurs · ROBOAGRI-KIN | UCC</title>
+  <link rel="stylesheet" href="../css/base.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/composants.css?v=20261112-3">
+  <script type="module" src="../js/pages/utilisateurs.js?v=20261112-3"></script>
+</head>
+<body data-page="utilisateurs" data-garde="en-cours">
+  <!-- Barre latérale, barre haute et pied de page injectés par js/noyau/gabarit.js après la garde d'accès. -->
+  <div id="gabarit"></div>
+  <main class="main-area">
+    <div class="page-container">
+        <section class="page active" id="page-users">
+          <div class="page-heading"><div><p class="section-kicker">ADMINISTRATION</p><h1>Utilisateurs</h1><p class="page-description">Gestion des comptes, des rôles et des autorisations d'accès.</p></div></div>
+          <article class="panel users-panel"><div class="panel-heading"><div><p class="section-kicker">COMPTES</p><h2>Utilisateurs enregistrés</h2></div><button class="button button-primary" id="addUserBtn">Ajouter un utilisateur</button></div><div class="table-scroll"><table id="usersTable"><thead><tr><th>Identifiant</th><th>Nom affiché</th><th>Rôle</th><th>Statut</th><th>Action</th></tr></thead><tbody id="usersRows"></tbody></table></div></article>
+          <article class="panel"><div class="panel-heading"><div><p class="section-kicker">DEMANDES DE COMPTE</p><h2>Demandes de compte en attente</h2><p class="panel-description">L'approbation crée un compte gestionnaire actif ; le rejet exige un motif.</p></div></div><div class="table-scroll"><table id="pendingRequestsTable"><thead><tr><th>Nom</th><th>Identifiant</th><th>Motif</th><th>Date de la demande</th><th>Action</th></tr></thead><tbody id="pendingRequestsRows"></tbody></table></div></article>
+          <article class="panel"><div class="panel-heading"><div><p class="section-kicker">TRAÇABILITÉ</p><h2>Demandes traitées</h2><p class="panel-description">Décision, administrateur et date de traitement de chaque demande.</p></div></div><div class="table-scroll"><table id="processedRequestsTable"><thead><tr><th>Nom</th><th>Identifiant</th><th>Décision</th><th>Traitée par</th><th>Date</th><th>Motif du rejet</th></tr></thead><tbody id="processedRequestsRows"></tbody></table></div></article>
+        </section>
+    </div>
+  </main>
+
+  <dialog class="modal" id="userModal"><form id="userForm"><div class="modal-heading"><div><p class="section-kicker">ADMINISTRATION</p><h2>Ajouter un utilisateur</h2></div><button class="modal-close" type="button" data-modal-cancel aria-label="Fermer">×</button></div><label>Nom complet<input name="name" required maxlength="100" placeholder="Ex. Agronome Terrain"></label><label>Identifiant de connexion<input name="login" required minlength="3" maxlength="50" placeholder="Ex. agronome1"></label><label>Mot de passe<input name="password" type="password" required minlength="8" placeholder="Au moins 8 caractères"></label><label>Rôle système<select name="role" required><option value="gestionnaire">Gestionnaire</option><option value="administrateur">Administrateur</option></select></label><div class="modal-actions"><button class="button button-secondary" type="button" data-modal-cancel>Annuler</button><button class="button button-primary" type="submit">Créer l'utilisateur</button></div></form></dialog>
+</body>
+</html>

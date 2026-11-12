@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interface de gestion agricole ROBOAGRI-KIN — UCC">
+  <title>Rapports et statistiques · ROBOAGRI-KIN | UCC</title>
+  <link rel="stylesheet" href="../css/base.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/mise-en-page.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/composants.css?v=20261112-3">
+  <link rel="stylesheet" href="../css/pages/rapports.css?v=20261112-3">
+  <script type="module" src="../js/pages/rapports.js?v=20261112-3"></script>
+</head>
+<body data-page="rapports" data-garde="en-cours">
+  <!-- Barre latérale, barre haute et pied de page injectés par js/noyau/gabarit.js après la garde d'accès. -->
+  <div id="gabarit"></div>
+  <main class="main-area">
+    <div class="page-container">
+        <section class="page active" id="page-reports">
+          <div class="page-heading"><div><p class="section-kicker">ANALYSE</p><h1>Rapports et statistiques</h1><p class="page-description">Lecture synthétique des activités et exportation des données.</p></div><div class="button-group"><select id="exportSelect" class="role-select" aria-label="Jeu de données à exporter"><option value="missions">Missions</option><option value="interventions">Interventions</option><option value="measurements">Mesures</option><option value="incidents">Incidents</option></select><button class="button button-secondary" id="printBtn">Imprimer</button><button class="button button-secondary" id="exportBtn">Exporter le tableau (CSV)</button><button class="button button-primary" id="exportServerBtn">Rapport consolidé (serveur)</button></div></div>
+          <div class="content-grid reports-grid"><article class="panel report-chart-panel"><div class="panel-heading"><div><p class="section-kicker">ACTIVITÉ DES ROBOTS</p><h2>Missions réalisées</h2><p class="panel-description">Nombre de missions terminées par mois</p></div><span class="plain-tag">Par mois</span></div>
+              <div class="chart-legend"><span><i class="legend-dot"></i>Barre : missions terminées du mois</span><span>« sur N » : missions enregistrées du mois (information)</span></div>
+              <div class="bar-chart" role="img" aria-label="Graphique en barres des missions terminées par mois" id="monthlyBarChart"><div class="bar-axis" id="monthlyBarAxis"><span>20</span><span>15</span><span>10</span><span>5</span><span>0</span></div><div class="bar-chart-area" id="monthlyBarArea"><div class="bar-grid"><i></i><i></i><i></i><i></i><i></i></div></div></div><p class="chart-footnote" id="monthlyChartFootnote">Aucune donnée chargée pour le moment.</p></article>
+            <article class="panel decision-chart-panel"><div class="panel-heading"><div><p class="section-kicker">LECTURE AGRONOMIQUE</p><h2>Décisions sur les mesures</h2><p class="panel-description">Répartition réelle des mesures valides reçues</p></div></div><div class="decision-chart-layout"><div class="decision-donut" id="decisionDonut" role="img" aria-label="Répartition des mesures valides par décision : insuffisante, intermédiaire, suffisante"><div><strong id="donutTotal">0</strong><span>mesures</span></div></div><div class="decision-legend"><div><i class="decision-dot decision-low"></i><span>Insuffisantes</span><strong id="decLow">0</strong></div><div><i class="decision-dot decision-mid"></i><span>Intermédiaires</span><strong id="decMid">0</strong></div><div><i class="decision-dot decision-high"></i><span>Suffisantes</span><strong id="decHigh">0</strong></div></div></div><p class="chart-footnote">Calculé en temps réel à partir des mesures valides enregistrées sur le serveur.</p></article>
+            <article class="panel report-summary"><div class="panel-heading"><div><p class="section-kicker">INDICATEUR</p><h2>Interventions enregistrées</h2><p class="panel-description">Total enregistré sur le serveur</p></div></div><strong class="report-number" id="interventionTotal">—</strong><span class="report-caption">interventions enregistrées</span><div class="summary-rule"></div><div class="summary-stat-row"><span>Robots enregistrés</span><strong id="reportRobotCount">—</strong></div><div class="summary-stat-row"><span>Suivi</span><strong>Irrigation</strong></div><p class="panel-description report-summary-note">Les rapports pourront être filtrés par période, parcelle, zone, mission et type d'événement.</p></article></div>
+        </section>
+    </div>
+  </main>
+
+</body>
+</html>

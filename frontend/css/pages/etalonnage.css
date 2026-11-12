@@ -1,0 +1,15 @@
+/* ROBOAGRI-KIN — Règles propres à la page etalonnage.
+   Ordre des règles conservé depuis l'ancien style.css (les surcharges successives en dépendent). */
+.calibration-grid{grid-template-columns:minmax(0,1.4fr) minmax(270px,.8fr)}
+.formula-panel{display:flex;flex-direction:column;justify-content:center}
+.formula{margin:25px 0;font-family:Georgia,serif;font-size:22px;line-height:1.6;color:var(--green-950)}
+.formula>span{display:inline-block;border-top:1px solid var(--green-900);padding-top:4px}
+@media(max-width:1100px){
+  .calibration-grid{grid-template-columns:1fr}
+}
+.formula{color:var(--blue-950)}
+.formula>span{border-top-color:var(--blue-900)}
+.formula-panel{background-color:#0d2027!important;color:#e9fff8!important;border-color:#25434a!important}
+.formula,.formula>span{color:#e9fff8!important}
+.seuil-input{width:72px;height:30px;border:1px solid var(--line);padding:0 8px;font-size:10px}
+.seuil-input:disabled{background:#f4f6f4;color:#8a938d}

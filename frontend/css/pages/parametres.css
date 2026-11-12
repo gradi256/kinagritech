@@ -1,0 +1,6 @@
+/* ROBOAGRI-KIN — Règles propres à la page parametres.
+   Ordre des règles conservé depuis l'ancien style.css (les surcharges successives en dépendent). */
+.settings-field{display:flex;flex-direction:column;gap:7px;margin:15px 0;color:var(--muted);font-size:10px;font-weight:650}
+.settings-field input{height:36px;border:1px solid var(--line);padding:0 10px;background:#fff;color:var(--ink);font:inherit}
+.settings-check{display:flex;align-items:center;gap:9px;margin:15px 0;color:var(--text);font-size:10px}
+.settings-check input{accent-color:var(--green-900)}

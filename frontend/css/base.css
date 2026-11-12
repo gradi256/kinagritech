@@ -1,0 +1,80 @@
+/* ROBOAGRI-KIN — Variables (couleurs, typographie), remise à zéro et éléments HTML de base.
+   Ordre des règles conservé depuis l'ancien style.css (les surcharges successives en dépendent). */
+:root{--green-950:#173b2b;--green-900:#1e4935;--green-800:#285b42;--green-100:#edf3ef;--ink:#202923;--muted:#707a73;--line:#e2e7e3;--surface:#fff;--canvas:#f6f8f6;--danger:#8b3d3d;--shadow:0 8px 28px rgba(24,48,34,.055)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.5}
+button,input,select{font:inherit}
+button{cursor:pointer}
+input:focus{border-color:#82998a;box-shadow:0 0 0 2px rgba(40,91,66,.08)}
+:root{--green-950:#173d2b;
+  --green-900:#205238;
+  --green-800:#2d6945;
+  --green-100:#edf4ee;
+  --ink:#202a23;
+  --muted:#737d75;
+  --line:#e3e8e2;
+  --surface:#ffffff;
+  --canvas:#f5f7f3;
+  --ucc-accent-blue:#8fb7d0;
+  --water-blue:#299ac7;
+  --shadow:0 10px 30px rgba(24,55,35,.07);}
+body{background:var(--canvas);color:var(--ink)}
+:root{--ucc-accent-blue:#8fb7d0;--water-blue:#328eaf;--canvas:#f4f6f2;--line:#e1e7e0}
+body{letter-spacing:.005em}
+:root{--blue-950:#102f50;
+  --blue-900:#16456f;
+  --blue-800:#1d6395;
+  --blue-700:#287eae;
+  --blue-100:#eaf3f9;
+  --green-800:#39734b;
+  --green-100:#edf5ee;
+  --ucc-accent-blue:#8fb7d0;
+  --water-blue:#287eae;
+  --ink:#202a34;
+  --muted:#707d89;
+  --line:#dfe7ed;
+  --canvas:#f4f7fa;
+  --shadow:0 8px 28px rgba(16,47,80,.07);}
+body{background:var(--canvas);color:var(--ink)}
+input:focus{border-color:#75a4c2;box-shadow:0 0 0 2px rgba(40,126,174,.11)}
+:root{--blue-950:#102f50;
+  --blue-900:#17466d;
+  --blue-800:#21658f;
+  --blue-700:#3287b5;
+  --blue-100:#eaf3f9;
+  --green-800:#39734b;
+  --ink:#203344;
+  --muted:#526779;
+  --line:#d8e3eb;
+  --canvas:#f3f7fa;
+  --ucc-accent-blue:#8fb7d0;}
+body{color:var(--ink);background:var(--canvas);font-size:14px}
+input:focus{border-color:#4f91b7;box-shadow:0 0 0 3px rgba(50,135,181,.12)}
+:root{--green-950:#07141b; --green-900:#09191f; --green-800:#0d2027;
+ --green-100:#102830; --ink:#e9fff8; --muted:#91adae; --line:#25434a;
+ --surface:#0d2027; --canvas:#07141b; --danger:#ff8d95;
+ --shadow:0 14px 40px rgba(0,0,0,.28);
+ --mint:#62f1be; --mint-2:#29cda4; --cyan:#71dff6; --yellow:#ffd17b;}
+html{color-scheme:dark;scroll-behavior:smooth}
+body{background:#07141b;color:#e9fff8}
+select,input,textarea{background-color:#0d2027;color:#e9fff8;border-color:#25434a}
+h1,h2,h3,h4,h5{color:#e9fff8}
+p,small{color:#91adae}
+button{transition:background-color .18s ease,border-color .18s ease,transform .18s ease}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #71dff6;outline-offset:2px}
+input,select,textarea{background-color:#09191f!important;color:#e9fff8!important;border-color:#25434a!important}
+textarea::placeholder{color:#668786!important}
+input:focus,select:focus,textarea:focus{border-color:#62f1be!important;box-shadow:0 0 0 .2rem rgba(98,241,190,.12)!important}
+hr{border-color:#25434a;opacity:1}
+a{color:#71dff6}
+a:hover{color:#62f1be}
+canvas,svg{max-width:100%}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+:root{--ink:#e9fff8;--muted:#91adae;--canvas:#07141b;--surface:#0d2027;--line:#25434a;--green-950:#07141b;--green-900:#102830;--green-800:#29cda4;--green-100:#102830;--danger:#ff8d95;--shadow:0 12px 34px rgba(0,0,0,.24)}
+body{background:#07141b;color:#e9fff8}
+h1,h2,h3,h4,h5{color:#e9fff8}
+input,select,textarea{background:#09191f!important;color:#e9fff8!important;border-color:#25434a!important}
+input::placeholder,textarea::placeholder{color:#668786!important}
