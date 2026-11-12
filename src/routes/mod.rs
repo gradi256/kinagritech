@@ -34,6 +34,10 @@ pub fn create_router(state: AppState) -> Router {
         // Module 1 : Authentification & Gestion des Comptes (SQ01)
         .route("/api/auth/login", post(auth::login_handler))
         .route(
+            "/api/auth/demandes-compte",
+            post(auth::create_demande_compte_handler),
+        )
+        .route(
             "/api/utilisateurs",
             get(users::list_users_handler).post(users::create_user_handler),
         )
@@ -41,6 +45,14 @@ pub fn create_router(state: AppState) -> Router {
         .route(
             "/api/utilisateurs/{id}/statut",
             patch(users::update_user_statut_handler),
+        )
+        .route(
+            "/api/demandes-compte",
+            get(users::list_demandes_compte_handler),
+        )
+        .route(
+            "/api/demandes-compte/{id}",
+            patch(users::decider_demande_compte_handler),
         )
         // Module 2 : Gestion Agricole (Parcelles, Zones, Cultures - SQ06 & CO02)
         .route(

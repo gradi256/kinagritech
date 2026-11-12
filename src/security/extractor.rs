@@ -41,17 +41,23 @@ where
                 )
             })?;
 
-        let claims = verify_jwt(token, &state.config().jwt_secret)?;
+        let mut claims = verify_jwt(token, &state.config().jwt_secret)?;
 
-        // Un compte désactivé après l'émission du jeton ne doit plus pouvoir l'utiliser.
-        let actif: Option<(i64,)> = sqlx::query_as("SELECT actif FROM utilisateurs WHERE id = ?")
-            .bind(claims.user_id)
-            .fetch_optional(state.pool())
-            .await
-            .map_err(AppError::DatabaseError)?;
+        // Un compte désactivé après l'émission du jeton ne doit plus pouvoir l'utiliser,
+        // et le rôle qui fait foi est celui de la base (un administrateur rétrogradé perd
+        // ses droits immédiatement, même avec un jeton émis avant la rétrogradation).
+        let compte: Option<(i64, String)> =
+            sqlx::query_as("SELECT actif, role FROM utilisateurs WHERE id = ?")
+                .bind(claims.user_id)
+                .fetch_optional(state.pool())
+                .await
+                .map_err(AppError::DatabaseError)?;
 
-        match actif {
-            Some((1,)) => Ok(AuthenticatedUser(claims)),
+        match compte {
+            Some((1, role)) => {
+                claims.role = role;
+                Ok(AuthenticatedUser(claims))
+            }
             _ => Err(AppError::Unauthorized(
                 "Compte désactivé ou introuvable : jeton refusé.".into(),
             )),

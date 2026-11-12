@@ -298,6 +298,29 @@ pub async fn init_db(database_url: &str) -> Result<DbPool, AppError> {
     .await
     .map_err(AppError::DatabaseError)?;
 
+    // 14. Table Demandes de compte (Module 1 - SQ01) : une demande publique ne crée aucun
+    // compte ; seul un administrateur, en l'approuvant, crée un compte `gestionnaire`.
+    sqlx::query(
+        r#"
+        CREATE TABLE IF NOT EXISTS demandes_compte (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nom TEXT NOT NULL,
+            identifiant_connexion TEXT NOT NULL UNIQUE,
+            mot_de_passe_hash TEXT NOT NULL,
+            motif TEXT,
+            statut TEXT NOT NULL DEFAULT 'en_attente' CHECK(statut IN ('en_attente','approuvee','rejetee')),
+            motif_rejet TEXT,
+            traite_par INTEGER REFERENCES utilisateurs(id),
+            traite_le DATETIME,
+            utilisateur_id INTEGER REFERENCES utilisateurs(id),
+            cree_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        "#,
+    )
+    .execute(&pool)
+    .await
+    .map_err(AppError::DatabaseError)?;
+
     // Migrations de colonnes pour les bases existantes (phase 2)
     migrate_schema(&pool).await?;
 

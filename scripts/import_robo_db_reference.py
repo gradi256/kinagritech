@@ -22,9 +22,26 @@ lignes, en s'appuyant sur les tables déjà existantes.
   - RECOMMANDATION de résultat « suffisante » ou « invalide » : le moteur du backend ne crée que
     des recommandations d'arrosage (`arrosage_recommande`).
   - ETALONNAGE, PREDICTION : entités sans table de correspondance côté backend.
+
+Fuseau horaire : les horodatages de robo.db n'ont pas de fuseau ; ce sont des relevés de
+terrain à Kinshasa, lus comme heure locale WAT (UTC+1, sans heure d'été) et convertis en
+UTC à l'import (le backend stocke en UTC). Le marqueur `correction_fuseau_import_robo` est
+enregistré dans `migrations_appliquees` pour que `scripts/correction_fuseau_import_robo.py`
+ne décale pas une seconde fois les lignes ainsi importées.
 """
 import sqlite3
 import sys
+from datetime import datetime, timedelta
+
+DECALAGE_WAT = timedelta(hours=1)
+FORMAT_DATE = "%Y-%m-%d %H:%M:%S"
+
+
+def vers_utc(valeur):
+    """'2026-11-02 08:08:00' (heure de Kinshasa, WAT) -> '2026-11-02 07:08:00' (UTC)."""
+    if valeur is None:
+        return None
+    return (datetime.strptime(valeur, FORMAT_DATE) - DECALAGE_WAT).strftime(FORMAT_DATE)
 
 
 def main():
@@ -150,8 +167,8 @@ def main():
                 robot_map[row["codeRobot"]],
                 admin_id,
                 etat_map.get(row["statutMission"], "planifiée"),
-                row["dateCreation"],
-                row["dateFin"] or row["dateDebut"] or row["dateCreation"],
+                vers_utc(row["dateCreation"]),
+                vers_utc(row["dateFin"] or row["dateDebut"] or row["dateCreation"]),
             ),
         )
         mission_map[row["codeMission"]] = cur.lastrowid
@@ -196,7 +213,8 @@ def main():
                    (zone_id, utilisateur_id, ancienne_valeur_basse, ancienne_valeur_haute,
                     nouvelle_valeur_basse, nouvelle_valeur_haute, date_modification)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (zone_id, admin_id, *precedent, row["seuilMin"], row["seuilMax"], row["dateEffet"]),
+                (zone_id, admin_id, *precedent, row["seuilMin"], row["seuilMax"],
+                 vers_utc(row["dateEffet"])),
             )
             precedent = (row["seuilMin"], row["seuilMax"])
             n_hist += 1
@@ -204,7 +222,7 @@ def main():
         backend.execute(
             """INSERT INTO seuils (zone_id, valeur_basse, valeur_haute, mis_a_jour_le)
                VALUES (?, ?, ?, ?)""",
-            (zone_id, dernier["seuilMin"], dernier["seuilMax"], dernier["dateEffet"]),
+            (zone_id, dernier["seuilMin"], dernier["seuilMax"], vers_utc(dernier["dateEffet"])),
         )
         n_seuils += 1
     log(f"Seuils : {n_seuils} seuils actifs, {n_hist} lignes d'historique importées.")
@@ -235,7 +253,7 @@ def main():
             (
                 robot_id, row["bootId"] or row["codeMesure"], row["sequence"] or 1,
                 mission_id, etape_id, zone_id, capteur_code_map.get(row["codeCapteur"], row["codeCapteur"]),
-                row["valeurBrute"], indice, statut, row["dateCollecte"],
+                row["valeurBrute"], indice, statut, vers_utc(row["dateCollecte"]),
             ),
         )
         mesure_map[row["codeMesure"]] = cur.lastrowid
@@ -257,7 +275,7 @@ def main():
         backend.execute(
             """INSERT INTO recommandations (mesure_id, zone_id, statut_action, date_heure)
                VALUES (?, ?, 'arrosage_recommande', ?)""",
-            (mesure_id, zone_id, row["dateReco"]),
+            (mesure_id, zone_id, vers_utc(row["dateReco"])),
         )
         n_reco += 1
     log(f"Recommandations : {n_reco} importées (insuffisantes), {n_reco_ignorees} ignorées (suffisantes/invalides).")
@@ -274,7 +292,7 @@ def main():
         backend.execute(
             """INSERT INTO arrosages_manuels (zone_id, utilisateur_id, duree_minutes, date_heure)
                VALUES (?, ?, ?, ?)""",
-            (zone_map[row["codeZone"]], admin_id, row["dureeReelle"], row["dateIntervention"]),
+            (zone_map[row["codeZone"]], admin_id, row["dureeReelle"], vers_utc(row["dateIntervention"])),
         )
         n_interv += 1
     log(f"Interventions manuelles : {n_interv} importées, {n_interv_auto_ignorees} automatiques ignorées (règle métier : pas d'arrosage automatique).")
@@ -289,13 +307,24 @@ def main():
         backend.execute(
             """INSERT INTO incidents (mission_id, type_incident, description, horodatage)
                VALUES (?, ?, ?, ?)""",
-            (mission_map[row["codeMission"]], row["typeIncident"], row["description"] or "", row["dateIncident"]),
+            (mission_map[row["codeMission"]], row["typeIncident"], row["description"] or "", vers_utc(row["dateIncident"])),
         )
         n_inc += 1
     log(f"Incidents : {n_inc} importés, {n_inc_ignores} ignorés (sans mission rattachée).")
 
     log("Non importés (entités sans correspondance backend) : ETALONNAGE (1 ligne), PREDICTION (1 ligne).")
     log("Non importé : UTILISATEUR (0 colonne de mot de passe dans robo.db) — compte admin du backend conservé.")
+
+    # Horodatages déjà convertis en UTC : la correction de fuseau ne doit pas s'y appliquer.
+    backend.execute(
+        "CREATE TABLE IF NOT EXISTS migrations_appliquees "
+        "(nom TEXT PRIMARY KEY, applique_le DATETIME)"
+    )
+    backend.execute(
+        "INSERT OR IGNORE INTO migrations_appliquees (nom, applique_le) "
+        "VALUES ('correction_fuseau_import_robo', CURRENT_TIMESTAMP)"
+    )
+    log("Horodatages convertis de l'heure de Kinshasa (WAT, UTC+1) vers UTC.")
 
     backend.commit()
     backend.close()

@@ -11,6 +11,9 @@ pub struct RapportSyntheseDto {
     pub total_mesures: i64,
     #[serde(rename = "incidentsSignales")]
     pub incidents_signales: i64,
+    /// Incidents dont le statut est encore `ouvert` (les résolus sont exclus)
+    #[serde(rename = "incidentsOuverts")]
+    pub incidents_ouverts: i64,
     #[serde(rename = "totalParcelles")]
     pub total_parcelles: i64,
     #[serde(rename = "totalZones")]

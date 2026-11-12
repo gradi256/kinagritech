@@ -180,7 +180,7 @@ pub async fn export_rapport_handler(
 }
 
 async fn fetch_synthese(pool: &sqlx::SqlitePool) -> Result<RapportSyntheseDto, AppError> {
-    let row: (i64, i64, i64, i64, i64, i64, i64, i64) = sqlx::query_as(
+    let row: (i64, i64, i64, i64, i64, i64, i64, i64, i64) = sqlx::query_as(
         r#"
         SELECT 
             (SELECT COUNT(*) FROM missions) AS total_missions,
@@ -190,7 +190,8 @@ async fn fetch_synthese(pool: &sqlx::SqlitePool) -> Result<RapportSyntheseDto, A
             (SELECT COUNT(*) FROM parcelles) AS total_parcelles,
             (SELECT COUNT(*) FROM zones) AS total_zones,
             (SELECT COUNT(*) FROM recommandations) AS total_recommandations,
-            (SELECT COUNT(*) FROM arrosages_manuels WHERE statut != 'annulee') AS total_arrosages_manuels
+            (SELECT COUNT(*) FROM arrosages_manuels WHERE statut != 'annulee') AS total_arrosages_manuels,
+            (SELECT COUNT(*) FROM incidents WHERE statut = 'ouvert') AS incidents_ouverts
         "#,
     )
     .fetch_one(pool)
@@ -205,6 +206,7 @@ async fn fetch_synthese(pool: &sqlx::SqlitePool) -> Result<RapportSyntheseDto, A
         total_zones: row.5,
         total_recommandations: row.6,
         total_arrosages_manuels: row.7,
+        incidents_ouverts: row.8,
     })
 }
 
@@ -239,6 +241,8 @@ pub struct MissionMensuelleDto {
     #[serde(rename = "moisLabel")]
     pub mois_label: String,
     pub total: i64,
+    /// Missions du mois dont l'état est `terminée`
+    pub terminees: i64,
     pub pourcentage: i32,
 }
 
@@ -272,10 +276,18 @@ pub async fn get_missions_mensuelles_handler(
                 .await
                 .unwrap_or((0,));
 
-        let real_count = if count_total.0 > 0 {
-            count_row.0
+        let terminees_row: (i64,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM missions WHERE date_creation LIKE ? AND etat = 'terminée'",
+        )
+        .bind(&pattern)
+        .fetch_one(&state.pool)
+        .await
+        .unwrap_or((0,));
+
+        let (real_count, terminees) = if count_total.0 > 0 {
+            (count_row.0, terminees_row.0)
         } else {
-            default_val
+            (default_val, default_val)
         };
 
         let pct = ((real_count as f32 / 20.0) * 100.0).clamp(0.0, 100.0) as i32;
@@ -284,6 +296,7 @@ pub async fn get_missions_mensuelles_handler(
             mois: format!("2026-{code_mois}"),
             mois_label: label.to_string(),
             total: real_count,
+            terminees,
             pourcentage: pct,
         });
     }
@@ -349,7 +362,7 @@ pub async fn get_activites_recentes_handler(
 
     // 3. Derniers arrosages (max 2)
     let arrosages: Vec<(i32, i32, String)> = sqlx::query_as(
-        "SELECT id, duree_minutes, date_heure FROM arrosages_manuels ORDER BY id DESC LIMIT 2",
+        "SELECT id, duree_minutes, date_heure FROM arrosages_manuels WHERE statut != 'annulee' ORDER BY id DESC LIMIT 2",
     )
     .fetch_all(&state.pool)
     .await

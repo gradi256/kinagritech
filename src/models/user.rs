@@ -215,3 +215,75 @@ impl UtilisateurResponseDto {
 pub struct StatutUtilisateurDto {
     pub actif: bool,
 }
+
+/// Statuts possibles d'une demande de compte (table `demandes_compte`)
+pub const STATUTS_DEMANDE: [&str; 3] = ["en_attente", "approuvee", "rejetee"];
+
+/// Corps de `POST /api/auth/demandes-compte` (public). Aucun champ de rôle n'est lu :
+/// un éventuel `role` envoyé par le client est ignoré, le compte approuvé sera toujours
+/// `gestionnaire` (SQ01 : seul un administrateur crée les comptes, par approbation).
+#[derive(Debug, Clone, Deserialize)]
+pub struct DemandeCompteDto {
+    pub nom: String,
+    #[serde(alias = "identifiantConnexion")]
+    pub identifiant_connexion: String,
+    #[serde(alias = "motDePasse")]
+    pub mot_de_passe: String,
+    pub motif: Option<String>,
+}
+
+impl DemandeCompteDto {
+    /// Mêmes règles que la création d'un compte par un administrateur ; renvoie le motif
+    /// nettoyé (`None` s'il est vide).
+    pub fn valider(&self) -> Result<Option<String>, AppError> {
+        CreateUtilisateurDto {
+            nom: self.nom.clone(),
+            identifiant_connexion: self.identifiant_connexion.clone(),
+            mot_de_passe: self.mot_de_passe.clone(),
+            role: Role::GESTIONNAIRE.to_string(),
+        }
+        .valider()?;
+
+        let motif = self
+            .motif
+            .as_deref()
+            .map(str::trim)
+            .filter(|m| !m.is_empty());
+        if motif.is_some_and(|m| m.chars().count() > 500) {
+            return Err(AppError::BadRequest(
+                "Le motif de la demande ne doit pas dépasser 500 caractères.".into(),
+            ));
+        }
+        Ok(motif.map(str::to_string))
+    }
+}
+
+/// Corps de `PATCH /api/demandes-compte/{id}` (administrateur)
+#[derive(Debug, Clone, Deserialize)]
+pub struct DecisionDemandeDto {
+    pub decision: String,
+    #[serde(rename = "motifRejet")]
+    pub motif_rejet: Option<String>,
+}
+
+/// Demande de compte telle que renvoyée aux administrateurs (jamais le hash du mot de passe)
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct DemandeCompteResponseDto {
+    pub id: i64,
+    pub nom: String,
+    #[serde(rename = "identifiantConnexion")]
+    pub identifiant_connexion: String,
+    pub motif: Option<String>,
+    pub statut: String,
+    #[serde(rename = "motifRejet")]
+    pub motif_rejet: Option<String>,
+    /// Nom de l'administrateur qui a traité la demande
+    #[serde(rename = "traitePar")]
+    pub traite_par: Option<String>,
+    #[serde(rename = "traiteLe")]
+    pub traite_le: Option<String>,
+    #[serde(rename = "utilisateurId")]
+    pub utilisateur_id: Option<i64>,
+    #[serde(rename = "creeLe")]
+    pub cree_le: String,
+}

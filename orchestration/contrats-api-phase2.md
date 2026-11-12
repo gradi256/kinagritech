@@ -256,3 +256,124 @@ mission 3 est déjà interrompue, mais la télémétrie a bien été rafraîchie
 - Capteurs : `CP01`, `CP02` (robot 1). `CAP-001`/`CAP-002` supprimés.
 - Recommandations : 2 lignes (ids 5 et 2), toutes `arrosage_recommande` / `en_attente`.
 - Incidents 1 et 2 : `ouvert`. Intervention manuelle 1 : `enregistree`. Un seul utilisateur : `admin` (actif).
+
+---
+
+# Phase 3 — Points ouverts, page d'accueil et demandes de compte
+
+Exemples issus de vrais appels `curl` (backend lancé sur une **copie** de `kin_agri_tech.db`,
+`scratchpad/scenarios-phase3.db`, le 12/11/2026). Les jetons sont remplacés par `<jeton>`.
+Toutes les dates restent en UTC (`YYYY-MM-DD HH:MM:SS`). Ajouts uniquement : aucun champ existant renommé.
+
+## 11. `POST /api/auth/demandes-compte` (nouveau, **public**)
+
+Corps `{nom, identifiantConnexion, motDePasse, motif?}`. Mêmes validations que `POST /api/utilisateurs`
+(nom 2-100, identifiant 3-50 caractères `[A-Za-z0-9_.-]`, mot de passe ≥ 8) ; motif facultatif ≤ 500 caractères.
+**Aucun champ de rôle n'est lu** : un `role` envoyé est ignoré, le compte approuvé est toujours `gestionnaire`.
+Mot de passe haché en Argon2id dès la demande. Aucun compte n'est créé (SQ01).
+
+```
+POST /api/auth/demandes-compte
+{"nom":"Curl Demandeur","identifiantConnexion":"curl_demo2","motDePasse":"…","motif":"Exemple de contrat","role":"administrateur"}
+201 {"id":3,"message":"Votre demande a été transmise. Un administrateur doit l'approuver avant que vous puissiez vous connecter.","statut":"en_attente"}
+```
+
+| Cas | Statut | Message |
+| :-- | :-- | :-- |
+| Identifiant d'un utilisateur existant ou d'une demande `en_attente` | 409 | `Cet identifiant est déjà utilisé par un compte ou par une demande en attente.` |
+| Identifiant d'une demande déjà **rejetée** (contrainte `UNIQUE` de la table) | 409 | `L'identifiant de connexion est déjà utilisé par un autre compte.` |
+| Validation (ex. identifiant `"x"`) | 400 | `L'identifiant de connexion doit contenir entre 3 et 50 caractères.` |
+| 50 demandes ou plus déjà `en_attente` | 429 | `Trop de demandes de compte sont en attente de traitement. Réessayez plus tard ou contactez un administrateur.` |
+
+Connexion avec l'identifiant d'une demande non approuvée (en attente ou rejetée) : **401 neutre**, identique à un
+mauvais mot de passe :
+
+```
+POST /api/auth/login {"identifiantConnexion":"curl_demo2","motDePasse":"…"}
+401 {"message":"Identifiant de connexion ou mot de passe incorrect.","statut":"erreur","succes":false}
+```
+
+## 12. `GET /api/demandes-compte?statut=` (nouveau, administrateur)
+
+`statut` facultatif : `en_attente` | `approuvee` | `rejetee` (autre valeur → 400). Tri : `id` décroissant.
+Jamais de `mot_de_passe_hash`. `traitePar` = **nom** de l'administrateur ; `utilisateurId` = compte créé (ajout).
+Gestionnaire → 403 ; sans jeton → 401.
+
+```json
+GET /api/demandes-compte?statut=en_attente
+[{"id":3,"nom":"Curl Demandeur","identifiantConnexion":"curl_demo2","motif":"Exemple de contrat","statut":"en_attente","motifRejet":null,"traitePar":null,"traiteLe":null,"utilisateurId":null,"creeLe":"2026-11-12 09:05:12"}]
+```
+
+## 13. `PATCH /api/demandes-compte/{id}` (nouveau, administrateur)
+
+Corps `{decision: "approuvee" | "rejetee", motifRejet?}`. Réponse : la demande mise à jour (même forme que §12).
+
+- **Approbation**, dans une seule transaction : création d'un utilisateur `gestionnaire` actif avec le hash de la
+  demande, puis `statut = 'approuvee'`, `traite_par`, `traite_le`, `utilisateur_id`.
+- **Rejet** : `motifRejet` obligatoire (absent ou vide → 400), ≤ 500 caractères.
+- 404 si la demande n'existe pas ; 400 si `decision` invalide ; 409 si déjà traitée ; 409 si l'identifiant a été
+  attribué à un autre compte entre-temps (la transaction est annulée, la demande reste `en_attente`).
+
+```
+PATCH /api/demandes-compte/3 {"decision":"rejetee"}
+400 {"message":"Le motif du rejet est obligatoire.", …}
+
+PATCH /api/demandes-compte/3 {"decision":"approuvee"}
+200 {"id":3,"nom":"Curl Demandeur","identifiantConnexion":"curl_demo2","motif":"Exemple de contrat","statut":"approuvee","motifRejet":null,"traitePar":"Administrateur Système","traiteLe":"2026-11-12 09:05:12","utilisateurId":3,"creeLe":"2026-11-12 09:05:12"}
+
+PATCH /api/demandes-compte/3 {"decision":"approuvee"}
+409 {"message":"Cette demande a déjà été traitée (statut : approuvee).", …}
+
+POST /api/auth/login {"identifiantConnexion":"curl_demo2", …}
+200 {…,"role":"gestionnaire","nom":"Curl Demandeur","identifiantConnexion":"curl_demo2","expiresEn":86400}
+
+PATCH /api/demandes-compte/4 {"decision":"rejetee","motifRejet":"Demande de test curl"}
+200 {"id":4,"nom":"Curl Rejet","identifiantConnexion":"curl_rejet2","motif":null,"statut":"rejetee","motifRejet":"Demande de test curl","traitePar":"Administrateur Système","traiteLe":"2026-11-12 09:05:13","utilisateurId":null,"creeLe":"2026-11-12 09:05:13"}
+```
+
+### 13 bis. `POST /api/utilisateurs` — nouveau cas 409
+
+Identifiant réservé par une demande `en_attente` :
+`409 {"message":"Une demande de compte en attente utilise déjà cet identifiant : approuvez-la ou rejetez-la.", …}`
+
+## 14. Rôle lu en base (P4) — toutes les routes authentifiées
+
+`AuthenticatedUser` lit `actif, role` dans `utilisateurs` à chaque appel et **remplace le rôle du jeton par celui de la
+base**. Un administrateur rétrogradé en gestionnaire (`PUT /api/utilisateurs/{id} {"role":"gestionnaire"}`) reçoit
+403 sur les routes administrateur avec son ancien jeton (test `admin_retrograde_perd_ses_droits_avec_son_ancien_jeton`).
+Aucun changement de contrat JSON.
+
+## 15. Rapports
+
+### 15.1 `GET /api/rapports/synthese` — champ ajouté `incidentsOuverts` (P2)
+Incidents `statut = 'ouvert'` ; `incidentsSignales` inchangé (tous les incidents).
+```json
+{"totalMissions":3,"missionsReussies":2,"totalMesures":7,"incidentsSignales":2,"incidentsOuverts":2,"totalParcelles":1,"totalZones":3,"totalRecommandations":2,"totalArrosagesManuels":1}
+```
+
+### 15.2 `GET /api/rapports/missions-mensuelles` — champ ajouté `terminees` (P5)
+Missions `terminée` du mois ; `total` et `pourcentage` inchangés (pourcentage toujours calculé sur `total`).
+Base vide : la valeur illustrative existante est reprise pour `total` **et** `terminees`.
+```json
+[…,{"mois":"2026-10","moisLabel":"Oct.","total":0,"terminees":0,"pourcentage":0},{"mois":"2026-11","moisLabel":"Nov.","total":3,"terminees":2,"pourcentage":15}]
+```
+
+### 15.3 `GET /api/rapports/activites-recentes` — interventions annulées exclues (P3)
+La rubrique `arrosage` ne reprend que les interventions `statut != 'annulee'`. Forme inchangée.
+
+## 16. Fuseau horaire des données importées de `robo.db` (P6)
+
+- Hypothèse : horodatages `robo.db` = heure locale de Kinshasa (WAT, UTC+1, sans heure d'été). Aucune donnée de
+  `robo.db` n'indique un autre fuseau (aucun suffixe `Z`/`+hh:mm`, aucune mention UTC).
+- `scripts/correction_fuseau_import_robo.py` appliqué **une fois** à `kin_agri_tech.db` : 24 valeurs reculées d'une heure
+  (missions 6, mesures 7, recommandations 2, incidents 2, arrosages_manuels 1, seuils 3, historique_seuils 3).
+  Marqueur `correction_fuseau_import_robo` dans `migrations_appliquees(nom, applique_le)` ; seconde exécution : aucune
+  modification.
+- `scripts/import_robo_db_reference.py` convertit désormais en UTC à l'import et pose le même marqueur.
+- Exemple : mesure 1 `horodatage` `2026-11-02 08:08:00` → `2026-11-02 07:08:00` (affichée 02/11/2026 08:08 à Kinshasa).
+
+## 17. Données de la base réelle après la phase 3
+
+`kin_agri_tech.db` : seule la correction de fuseau (§16) a été appliquée. La table `demandes_compte` sera créée au
+prochain démarrage du backend (`init_db`). Les demandes et comptes de test (`curl_demo`, `curl_demo2`, `curl_rejet`,
+`curl_rejet2`, scénarios navigateur) n'existent que dans la copie `scenarios-phase3.db`.

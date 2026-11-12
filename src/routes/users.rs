@@ -2,16 +2,17 @@ use crate::AppState;
 use crate::error::AppError;
 use crate::models::user::Role;
 use crate::models::user::{
-    CreateUtilisateurDto, StatutUtilisateurDto, UpdateUtilisateurDto, Utilisateur,
-    UtilisateurResponseDto,
+    CreateUtilisateurDto, DecisionDemandeDto, DemandeCompteResponseDto, STATUTS_DEMANDE,
+    StatutUtilisateurDto, UpdateUtilisateurDto, Utilisateur, UtilisateurResponseDto,
 };
 use crate::security::extractor::AdminUser;
 use crate::security::password::hash_password;
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
 };
+use serde::Deserialize;
 use serde_json::json;
 
 /// Crée un nouvel utilisateur (Réservé aux administrateurs)
@@ -39,6 +40,22 @@ pub async fn create_user_handler(
         );
         return Err(AppError::Conflict(
             "L'identifiant de connexion est déjà utilisé par un autre compte.".into(),
+        ));
+    }
+
+    // L'identifiant réservé par une demande de compte en attente ne peut pas être attribué
+    // directement : l'administrateur doit traiter la demande.
+    let demande_en_attente: Option<(i64,)> = sqlx::query_as(
+        "SELECT id FROM demandes_compte WHERE identifiant_connexion = ? AND statut = 'en_attente'",
+    )
+    .bind(identifiant)
+    .fetch_optional(&state.pool)
+    .await?;
+
+    if demande_en_attente.is_some() {
+        return Err(AppError::Conflict(
+            "Une demande de compte en attente utilise déjà cet identifiant : approuvez-la ou rejetez-la."
+                .into(),
         ));
     }
 
@@ -268,4 +285,188 @@ pub async fn update_user_statut_handler(
     .await?;
 
     Ok(Json(utilisateur))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct DemandesCompteQuery {
+    pub statut: Option<String>,
+}
+
+const SELECT_DEMANDE: &str = r#"
+    SELECT d.id, d.nom, d.identifiant_connexion, d.motif, d.statut, d.motif_rejet,
+           u.nom AS traite_par, d.traite_le, d.utilisateur_id, d.cree_le
+    FROM demandes_compte d
+    LEFT JOIN utilisateurs u ON u.id = d.traite_par
+"#;
+
+/// Liste les demandes de compte, sans aucun hash de mot de passe (Réservé aux administrateurs)
+/// Endpoint : GET /api/demandes-compte?statut=en_attente|approuvee|rejetee
+pub async fn list_demandes_compte_handler(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    Query(query): Query<DemandesCompteQuery>,
+) -> Result<Json<Vec<DemandeCompteResponseDto>>, AppError> {
+    let statut = query
+        .statut
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if let Some(s) = statut
+        && !STATUTS_DEMANDE.contains(&s)
+    {
+        return Err(AppError::BadRequest(format!(
+            "Statut de demande invalide : '{s}'. Valeurs autorisées : en_attente, approuvee, rejetee."
+        )));
+    }
+
+    let demandes: Vec<DemandeCompteResponseDto> = sqlx::query_as(&format!(
+        "{SELECT_DEMANDE} WHERE (? IS NULL OR d.statut = ?) ORDER BY d.id DESC"
+    ))
+    .bind(statut)
+    .bind(statut)
+    .fetch_all(&state.pool)
+    .await?;
+
+    Ok(Json(demandes))
+}
+
+/// Approuve ou rejette une demande de compte (Réservé aux administrateurs).
+/// L'approbation crée, dans une seule transaction, un compte `gestionnaire` actif avec le
+/// mot de passe haché de la demande.
+/// Endpoint : PATCH /api/demandes-compte/{id}
+pub async fn decider_demande_compte_handler(
+    admin: AdminUser,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(corps): Json<serde_json::Value>,
+) -> Result<Json<DemandeCompteResponseDto>, AppError> {
+    let payload: DecisionDemandeDto = super::parse_corps(corps)?;
+    let decision = payload.decision.trim();
+    if decision != "approuvee" && decision != "rejetee" {
+        return Err(AppError::BadRequest(
+            "Décision invalide : valeurs autorisées 'approuvee' ou 'rejetee'.".into(),
+        ));
+    }
+    let motif_rejet = payload
+        .motif_rejet
+        .as_deref()
+        .map(str::trim)
+        .filter(|m| !m.is_empty());
+    if decision == "rejetee" && motif_rejet.is_none() {
+        return Err(AppError::BadRequest(
+            "Le motif du rejet est obligatoire.".into(),
+        ));
+    }
+    if motif_rejet.is_some_and(|m| m.chars().count() > 500) {
+        return Err(AppError::BadRequest(
+            "Le motif du rejet ne doit pas dépasser 500 caractères.".into(),
+        ));
+    }
+
+    let mut tx = state.pool.begin().await?;
+
+    let demande: Option<(String, String, String, String)> = sqlx::query_as(
+        "SELECT nom, identifiant_connexion, mot_de_passe_hash, statut FROM demandes_compte WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let (nom, identifiant, mot_de_passe_hash, statut) = demande.ok_or_else(|| {
+        AppError::NotFound(format!("Aucune demande de compte trouvée avec l'ID {id}."))
+    })?;
+
+    if statut != "en_attente" {
+        return Err(AppError::Conflict(format!(
+            "Cette demande a déjà été traitée (statut : {statut})."
+        )));
+    }
+
+    if decision == "approuvee" {
+        let pris: Option<(i64,)> =
+            sqlx::query_as("SELECT id FROM utilisateurs WHERE identifiant_connexion = ?")
+                .bind(&identifiant)
+                .fetch_optional(&mut *tx)
+                .await?;
+        if pris.is_some() {
+            return Err(AppError::Conflict(
+                "L'identifiant de cette demande a été attribué à un autre compte entre-temps."
+                    .into(),
+            ));
+        }
+
+        let utilisateur_id = sqlx::query(
+            r#"
+            INSERT INTO utilisateurs (nom, identifiant_connexion, mot_de_passe_hash, role, actif)
+            VALUES (?, ?, ?, ?, 1)
+            "#,
+        )
+        .bind(&nom)
+        .bind(&identifiant)
+        .bind(&mot_de_passe_hash)
+        .bind(Role::GESTIONNAIRE)
+        .execute(&mut *tx)
+        .await?
+        .last_insert_rowid();
+
+        let maj = sqlx::query(
+            r#"
+            UPDATE demandes_compte
+            SET statut = 'approuvee', traite_par = ?, traite_le = CURRENT_TIMESTAMP, utilisateur_id = ?
+            WHERE id = ? AND statut = 'en_attente'
+            "#,
+        )
+        .bind(admin.0.user_id)
+        .bind(utilisateur_id)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+        if maj.rows_affected() != 1 {
+            return Err(AppError::Conflict(
+                "Cette demande a déjà été traitée.".into(),
+            ));
+        }
+
+        tracing::info!(
+            demande_id = id,
+            utilisateur_id = utilisateur_id,
+            identifiant = %identifiant,
+            admin_id = admin.0.user_id,
+            "Demande de compte approuvée : compte gestionnaire créé."
+        );
+    } else {
+        let maj = sqlx::query(
+            r#"
+            UPDATE demandes_compte
+            SET statut = 'rejetee', motif_rejet = ?, traite_par = ?, traite_le = CURRENT_TIMESTAMP
+            WHERE id = ? AND statut = 'en_attente'
+            "#,
+        )
+        .bind(motif_rejet)
+        .bind(admin.0.user_id)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+        if maj.rows_affected() != 1 {
+            return Err(AppError::Conflict(
+                "Cette demande a déjà été traitée.".into(),
+            ));
+        }
+
+        tracing::info!(
+            demande_id = id,
+            identifiant = %identifiant,
+            admin_id = admin.0.user_id,
+            "Demande de compte rejetée."
+        );
+    }
+
+    tx.commit().await?;
+
+    let demande: DemandeCompteResponseDto =
+        sqlx::query_as(&format!("{SELECT_DEMANDE} WHERE d.id = ?"))
+            .bind(id)
+            .fetch_one(&state.pool)
+            .await?;
+
+    Ok(Json(demande))
 }

@@ -13,6 +13,7 @@ pub enum AppError {
     Unauthorized(String),
     Forbidden(String),
     NotFound(String),
+    TooManyRequests(String),
     Internal(String),
 }
 
@@ -25,6 +26,7 @@ impl std::fmt::Display for AppError {
             AppError::Unauthorized(msg) => write!(f, "Non autorisé: {msg}"),
             AppError::Forbidden(msg) => write!(f, "Accès interdit: {msg}"),
             AppError::NotFound(msg) => write!(f, "Ressource introuvable: {msg}"),
+            AppError::TooManyRequests(msg) => write!(f, "Trop de requêtes: {msg}"),
             AppError::Internal(msg) => write!(f, "Erreur interne: {msg}"),
         }
     }
@@ -80,6 +82,7 @@ impl IntoResponse for AppError {
             AppError::Unauthorized(msg) => (StatusCode::UNAUTHORIZED, msg.clone()),
             AppError::Forbidden(msg) => (StatusCode::FORBIDDEN, msg.clone()),
             AppError::NotFound(msg) => (StatusCode::NOT_FOUND, msg.clone()),
+            AppError::TooManyRequests(msg) => (StatusCode::TOO_MANY_REQUESTS, msg.clone()),
             AppError::Internal(msg) => {
                 tracing::error!("Erreur interne de l'application: {}", msg);
                 (
