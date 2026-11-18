@@ -1,0 +1,340 @@
+<title>Le bras AgriKin dans Blender</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap">
+<style>
+/* Mise en page : un lecteur vidéo centré (scène + sous-titres), chapitres en dessous. Couleurs du robot : PLA orange, sable, feuillage. */
+:root {
+  --bg: #f6f2ea; --surface: #ffffff; --fg: #1f2a22; --muted: #5d6a60; --line: #e3dccd;
+  --accent: #e8590c; --accent-fg: #ffffff; --leaf: #2f7d4a; --stage: #1d1f1e; --stage-fg: #f4f1ea;
+  --display: "Fredoka", "Avenir Next Rounded", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --body: "Nunito", "Avenir Next", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #161a17; --surface: #202621; --fg: #ece8df; --muted: #a3ada5; --line: #333b35;
+  --accent: #ff7a2e; --accent-fg: #1a1a1a; --leaf: #6cc28a; --stage: #0f1110; --stage-fg: #f4f1ea; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #161a17; --surface: #202621; --fg: #ece8df; --muted: #a3ada5; --line: #333b35;
+  --accent: #ff7a2e; --accent-fg: #1a1a1a; --leaf: #6cc28a; --stage: #0f1110; --stage-fg: #f4f1ea; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; margin: 0;
+  padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 1060px; margin: 0 auto; display: grid; gap: 18px; }
+header h1 { font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 3.5vw, 2.2rem); margin: 0; text-wrap: balance; }
+header p { margin: 4px 0 0; color: var(--muted); }
+.lecteur { background: var(--stage); color: var(--stage-fg); border-radius: 14px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+.scene { position: relative; aspect-ratio: 1372 / 862; max-width: 100%; background: var(--stage); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.carte { position: absolute; inset: 0; display: grid; place-content: center; gap: 14px; padding: 6%; text-align: left; }
+.carte[hidden] { display: none; }
+@media (max-width: 520px) { .carte { gap: 6px; padding: 4%; } .carte ol { font-size: .85rem; line-height: 1.35; } }
+.carte h2 { font-family: var(--display); font-size: clamp(1.2rem, 3vw, 2rem); margin: 0; color: #ffb27f; }
+.carte ol { margin: 0; padding-left: 1.3em; font-size: clamp(.95rem, 2.2vw, 1.35rem); line-height: 1.5; }
+.carte b { color: #ffd2b3; }
+.chapitre-badge { position: absolute; left: 12px; top: 12px; background: rgba(0,0,0,.55); color: #fff; padding: 4px 10px; border-radius: 999px;
+  font: 600 .85rem var(--body); letter-spacing: .02em; }
+.soustitre { min-height: 4.6em; padding: 14px 18px 10px; font-size: clamp(1rem, 2.3vw, 1.3rem); line-height: 1.4; font-weight: 600; }
+.barre { display: flex; align-items: center; gap: 8px; padding: 8px 12px 12px; flex-wrap: wrap; }
+.barre button { font: 700 .9rem var(--body); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer;
+  background: rgba(255,255,255,.12); color: var(--stage-fg); display: inline-flex; align-items: center; gap: 6px; }
+.barre button:hover { background: rgba(255,255,255,.2); }
+.barre button:focus-visible, .chapitres button:focus-visible, .progression:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.barre button.principal { background: var(--accent); color: var(--accent-fg); }
+.barre button[aria-pressed="true"] { background: var(--leaf); color: #fff; }
+.progression { flex: 1 1 200px; height: 10px; background: rgba(255,255,255,.15); border-radius: 999px; position: relative; cursor: pointer; min-width: 120px; }
+.progression span { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 999px; width: 0; }
+.temps { font-variant-numeric: tabular-nums; font-size: .85rem; opacity: .8; min-width: 5.5em; text-align: right; }
+.chapitres { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; list-style: none; padding: 0; margin: 0; }
+.chapitres button { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 10px;
+  padding: 10px 12px; font: 600 .95rem var(--body); cursor: pointer; display: flex; gap: 10px; align-items: center; }
+.chapitres button .n { font-family: var(--display); color: var(--accent); min-width: 1.3em; }
+.chapitres button[aria-current="step"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.note { color: var(--muted); font-size: .92rem; margin: 0; max-width: 70ch; }
+code { background: var(--surface); border: 1px solid var(--line); padding: 0 5px; border-radius: 5px; font-size: .88em; }
+@media (max-width: 520px) { .soustitre { min-height: 6em; } .temps { display: none; } }
+</style>
+
+<main>
+  <header>
+    <h1>Faire bouger le bras du robot dans Blender</h1>
+    <p>Un petit film avec les vraies images de ton écran. Il se lance tout seul ; tu peux mettre la voix.</p>
+  </header>
+
+  <section class="lecteur" aria-label="Tutoriel animé">
+    <div class="scene" id="scene">
+      <svg id="svg" viewBox="0 30 1372 862" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Capture de Blender">
+        <rect x="-5000" y="-5000" width="12000" height="12000" fill="#1d1f1e"/>
+        <image id="imgA" href="images/0-robot.jpg" x="0" y="0" width="1600" height="900"/>
+        <image id="imgB" href="images/0-robot.jpg" x="0" y="0" width="1600" height="900" opacity="0"/>
+        <circle id="ring" fill="none" stroke="#ff3b30" opacity="0"/>
+        <circle id="ripple" fill="none" stroke="#ffffff" opacity="0"/>
+        <g id="bulle" opacity="0"><rect id="bulleR" rx="8" fill="#ffffff" stroke="#e8590c"/><text id="bulleT" fill="#1f2a22" font-family="Nunito, sans-serif" font-weight="700"></text></g>
+        <g id="curseur" opacity="0"><path d="M0 0 L0 30 L8 23 L13.5 35 L18.5 33 L13 21.5 L23 21.5 Z" fill="#ffffff" stroke="#111" stroke-width="2" stroke-linejoin="round"/></g>
+      </svg>
+      <div class="carte" id="carte" hidden>
+        <h2>Les 3 règles d'or</h2>
+        <ol>
+          <li>Tu t'es trompé ? <b>Cmd + Z</b> annule.</li>
+          <li>Les touches ne marchent pas ? Garde la souris <b>sur la grande image</b>.</li>
+          <li>Tu quittes Blender ? Choisis <b>Ne pas enregistrer</b>.</li>
+        </ol>
+      </div>
+      <div class="chapitre-badge" id="badge">1 · Le robot</div>
+    </div>
+    <div class="soustitre" id="soustitre" aria-live="polite"></div>
+    <div class="barre">
+      <button id="prec" type="button" aria-label="Étape précédente">◀◀</button>
+      <button id="lecture" class="principal" type="button">Pause</button>
+      <button id="suiv" type="button" aria-label="Étape suivante">▶▶</button>
+      <button id="voix" type="button" aria-pressed="false">Voix : non</button>
+      <div class="progression" id="prog" role="slider" tabindex="0" aria-label="Avancement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progB"></span></div>
+      <span class="temps" id="temps">0:00 / 0:00</span>
+    </div>
+  </section>
+
+  <ol class="chapitres" id="chapitres"></ol>
+  <p class="note">Le même contenu existe en PDF à imprimer : <code>robot/blender/guide/guide-manipuler-le-robot.pdf</code>. Touches du lecteur : barre d'espace = pause, flèches = étape précédente ou suivante.</p>
+</main>
+
+<script>
+(() => {
+  const IMG = {
+    robot: { src: "images/0-robot.jpg", w: 1600, h: 900 },
+    depart: { src: "images/1-depart.jpg", w: 1372, h: 892 },
+    gris: { src: "images/4-tout-gris.jpg", w: 1372, h: 892 },
+    base60: { src: "images/2-base-60.jpg", w: 1372, h: 892 },
+    penche: { src: "images/3-bras-penche.jpg", w: 1372, h: 892 },
+    sonde: { src: "images/5-sonde-plantee.jpg", w: 1600, h: 900 },
+  };
+  const PLEIN = [0, 30, 1372, 862];
+  const RENDU = [0, 0, 1600, 900];
+  const ASPECT = 1372 / 862;
+
+  const CHAP = ["Le robot", "Les couleurs", "Regarder autour", "Le pupitre", "La boîte à curseurs",
+    "Allumer la télécommande", "Tourner le bras", "Plier le bras", "Le film du robot", "Les règles d'or"];
+
+  // Chaque moment du film : image, cadrage (caméra), pointeur, clic, cercle rouge, texte tapé, changement d'image.
+  const B = [
+    { c: 0, img: "robot", cam: RENDU, dur: 7500, txt: "Voici notre robot AgriKin. C'est une petite voiture avec un bras. Au bout du bras, il y a une sonde qui mesure si le sable est mouillé." },
+    { c: 0, img: "depart", cam: PLEIN, ring: [575, 450, 150], dur: 6500, txt: "Dans Blender, le robot est ici, au milieu des plantes. On va faire bouger son bras avec cinq curseurs." },
+    { c: 1, img: "gris", cam: PLEIN, dur: 6000, txt: "Si tout est gris, pas de panique : Blender montre juste les objets sans leur peinture." },
+    { c: 1, img: "gris", cam: [930, 40, 200, 110], cur: [1072, 67], clic: true, swap: "depart", ring: [1072, 67, 22], dur: 7000, txt: "Clique sur la troisième petite boule, en haut à droite. Et hop, les couleurs reviennent !" },
+    { c: 2, img: "depart", cam: [860, 70, 300, 210], cur: [1055, 150], drag: true, ring: [1055, 150, 42], dur: 7500, txt: "Pour tourner autour du robot, attrape les boules X, Y et Z : garde le clic appuyé et bouge la souris." },
+    { c: 2, img: "depart", cam: [860, 70, 300, 210], cur: [1080, 205], ring: [1080, 205, 16], dur: 5000, txt: "La loupe sert à s'approcher ou à s'éloigner." },
+    { c: 2, img: "depart", cam: [860, 70, 300, 210], cur: [1080, 234], ring: [1080, 234, 16], dur: 5000, txt: "La main sert à faire glisser l'image." },
+    { c: 3, img: "depart", cam: [20, 90, 440, 110], ring: [224, 135, 42], dur: 7000, txt: "En haut à gauche, il doit être écrit Pupitre_Bras. Le pupitre, c'est la télécommande du bras." },
+    { c: 3, img: "depart", cam: [1130, 245, 242, 80], ring: [1229, 272, 34], dur: 7500, txt: "Le même nom est écrit en haut du panneau de droite. Si tu vois un autre nom : menu Fichier, puis Rétablir." },
+    { c: 4, img: "depart", cam: [1110, 440, 262, 330], cur: [1144, 474], clic: true, ring: [1144, 474, 16], dur: 5500, txt: "Dans la colonne d'icônes, clique sur le petit carré orange." },
+    { c: 4, img: "depart", cam: [1110, 440, 262, 330], cur: [1245, 538], clic: true, ring: [1245, 538, 26], dur: 5500, txt: "Puis clique sur « Propriétés personnalisées » pour ouvrir la boîte." },
+    { c: 4, img: "depart", cam: [1110, 440, 262, 330], ring: [1283, 646, 56], dur: 8500, txt: "Voilà les cinq curseurs : Base, Coude, Épaule, Poignet et Sonde. Les cases jaunes, on n'y touche pas : elles gardent le film du robot." },
+    { c: 5, img: "depart", cam: [1150, 650, 222, 100], cur: [1256, 717], clic: true, swap: "base60", ring: [1256, 717, 16], dur: 6500, txt: "Coche la case « Utiliser les curseurs ». Maintenant, c'est toi qui commandes le bras !" },
+    { c: 6, img: "depart", cam: [1120, 555, 252, 100], cur: [1283, 600], clic: true, tape: "60", swap: "base60", dur: 7000, txt: "Double-clique sur le nombre de Base, tape 60, puis appuie sur la touche Entrée." },
+    { c: 6, img: "base60", cam: [330, 150, 560, 420], ring: [575, 390, 90], dur: 6500, txt: "Regarde : le bras a tourné sur lui-même, comme ta tête quand tu dis non." },
+    { c: 7, img: "base60", cam: [1120, 580, 252, 110], cur: [1283, 647], clic: true, tape: "35", dur: 5500, txt: "Mets l'épaule à 35…" },
+    { c: 7, img: "base60", cam: [1120, 580, 252, 110], cur: [1283, 623], clic: true, tape: "70", swap: "penche", dur: 5000, txt: "… et le coude à 70." },
+    { c: 7, img: "penche", cam: [420, 140, 520, 400], ring: [690, 330, 100], dur: 7000, txt: "Le bras se penche et se déplie, comme quand tu tends le bras pour attraper un jouet." },
+    { c: 8, img: "depart", cam: PLEIN, cur: [1256, 717], clic: true, ring: [1256, 717, 18], dur: 5500, txt: "Pour voir le film du robot, décoche la case." },
+    { c: 8, img: "depart", cam: PLEIN, cur: [558, 824], clic: true, ring: [558, 824, 20], dur: 6500, txt: "Puis pose la souris sur la grande image et appuie sur la barre d'espace, ou clique sur le bouton Lecture." },
+    { c: 8, img: "sonde", cam: RENDU, dur: 8500, txt: "Le robot descend son bras et plante sa sonde dans le sable pour mesurer l'humidité. Barre d'espace encore une fois pour arrêter." },
+    { c: 9, carte: true, dur: 11000, txt: "Si tu te trompes, appuie sur Commande et Z. Garde la souris sur la grande image quand tu appuies sur une touche. Et quand tu quittes Blender, choisis « Ne pas enregistrer »." },
+  ];
+
+  const fit = ([x, y, w, h]) => {
+    if (w / h < ASPECT) { const nw = h * ASPECT; return [x - (nw - w) / 2, y, nw, h]; }
+    const nh = w / ASPECT; return [x, y - (nh - h) / 2, w, nh];
+  };
+  // Prépare l'état d'arrivée de chaque moment (image affichée, caméra, pointeur précédent)
+  let imgCourante = null, camPrec = null, curPrec = null;
+  for (const b of B) {
+    if (b.cam) b.camF = fit(b.cam);
+    b.depuisImg = imgCourante;
+    b.camDepuis = (b.img === imgCourante && camPrec) ? camPrec : b.camF;
+    b.curDepuis = curPrec || (b.cur ? [b.cur[0] - 60, b.cur[1] + 60] : null);
+    imgCourante = b.carte ? null : (b.swap || b.img);
+    camPrec = b.camF || camPrec;
+    curPrec = b.cur || null;
+  }
+  const debut = []; let total = 0;
+  for (const b of B) { debut.push(total); total += b.dur; }
+
+  const $ = (id) => document.getElementById(id);
+  const svg = $("svg"), imgA = $("imgA"), imgB = $("imgB"), ring = $("ring"), ripple = $("ripple"),
+    curseur = $("curseur"), bulle = $("bulle"), bulleR = $("bulleR"), bulleT = $("bulleT"), carte = $("carte");
+  const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+  const lerp = (a, b, u) => a + (b - a) * u;
+  const clamp = (u) => Math.max(0, Math.min(1, u));
+  const setImg = (el, key) => { const m = IMG[key]; el.setAttribute("href", m.src); el.setAttribute("width", m.w); el.setAttribute("height", m.h); };
+  Object.values(IMG).forEach((m) => { const i = new Image(); i.src = m.src; });
+
+  // Chapitres
+  const listeChap = $("chapitres");
+  CHAP.forEach((nom, i) => {
+    const li = document.createElement("li");
+    const bt = document.createElement("button");
+    bt.type = "button"; bt.innerHTML = `<span class="n">${i + 1}</span><span>${nom}</span>`;
+    bt.addEventListener("click", () => aller(B.findIndex((b) => b.c === i)));
+    li.appendChild(bt); listeChap.appendChild(li);
+  });
+
+  let i = 0, t = 0, lecture = true, voix = false, parle = false, imgAff = null, swapFait = false, derniere = performance.now();
+
+  function parler(texte) {
+    if (!voix || !("speechSynthesis" in window)) { parle = false; return; }
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(texte.replace(/_/g, " "));
+      u.lang = "fr-FR"; u.rate = 0.95;
+      const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.startsWith("fr"));
+      if (v) u.voice = v;
+      u.onend = () => { parle = false; }; u.onerror = () => { parle = false; };
+      parle = true; speechSynthesis.speak(u);
+    } catch (e) { parle = false; }
+  }
+
+  function entrer(n) {
+    i = n; t = 0; swapFait = false;
+    const b = B[i];
+    $("soustitre").textContent = b.txt;
+    $("badge").textContent = `${b.c + 1} · ${CHAP[b.c]}`;
+    [...listeChap.querySelectorAll("button")].forEach((bt, k) => { if (k === b.c) bt.setAttribute("aria-current", "step"); else bt.removeAttribute("aria-current"); });
+    carte.hidden = !b.carte;
+    svg.style.visibility = b.carte ? "hidden" : "visible";
+    if (!b.carte) {
+      if (imgAff !== b.img) { setImg(imgA, b.img); imgAff = b.img; }
+      imgB.setAttribute("opacity", "0");
+    }
+    if (lecture) parler(b.txt);
+  }
+
+  function aller(n) { if (n < 0) n = 0; if (n >= B.length) n = B.length - 1; entrer(n); dessiner(); }
+
+  function dessiner() {
+    const b = B[i];
+    if (b.carte) return;
+    // Caméra
+    const u = reduit ? 1 : ease(t / 1300);
+    const cam = b.camDepuis.map((v, k) => lerp(v, b.camF[k], u));
+    svg.setAttribute("viewBox", cam.join(" "));
+    const k = cam[2] / 1372;
+    // Changement d'image après le clic
+    if (b.swap) {
+      const us = clamp((t - 2300) / 450);
+      if (us > 0 && !swapFait) { setImg(imgB, b.swap); swapFait = true; }
+      imgB.setAttribute("opacity", us.toFixed(3));
+      if (us >= 1 && imgAff !== b.swap) { setImg(imgA, b.swap); imgAff = b.swap; imgB.setAttribute("opacity", "0"); }
+    }
+    // Pointeur
+    if (b.cur) {
+      let p = b.curDepuis ? [lerp(b.curDepuis[0], b.cur[0], ease((t - 500) / 1000)), lerp(b.curDepuis[1], b.cur[1], ease((t - 500) / 1000))] : b.cur;
+      let appuye = false;
+      if (b.drag && t > 1600 && t < 4600) {
+        const a = ((t - 1600) / 3000) * Math.PI * 2;
+        p = [b.cur[0] + Math.sin(a) * 30, b.cur[1] - (1 - Math.cos(a)) * 14];
+        appuye = true;
+      }
+      if (b.clic && t > 1550 && t < 1700) appuye = true;
+      const s = k * (appuye ? 0.85 : 1) * 1.15;
+      curseur.setAttribute("transform", `translate(${p[0]} ${p[1]}) scale(${s})`);
+      curseur.setAttribute("opacity", Math.min(1, t / 300).toFixed(2));
+    } else {
+      curseur.setAttribute("opacity", "0");
+    }
+    // Onde du clic
+    if (b.clic && t > 1550 && t < 2250) {
+      const v = (t - 1550) / 700;
+      ripple.setAttribute("cx", b.cur[0]); ripple.setAttribute("cy", b.cur[1]);
+      ripple.setAttribute("r", (6 + v * 34) * k * 1.4);
+      ripple.setAttribute("stroke-width", 4 * k * 1.4);
+      ripple.setAttribute("opacity", (1 - v).toFixed(2));
+    } else ripple.setAttribute("opacity", "0");
+    // Texte tapé
+    if (b.tape && t > 1900) {
+      const nb = Math.min(b.tape.length, Math.floor((t - 1900) / 220) + 1);
+      const fs = 26 * k * 1.2;
+      bulleT.textContent = b.tape.slice(0, nb) + (t < 3000 ? "|" : " ⏎");
+      bulleT.setAttribute("font-size", fs);
+      const bx = b.cur[0] - 150 * k, by = b.cur[1] - 70 * k;
+      bulleT.setAttribute("x", bx + 12 * k); bulleT.setAttribute("y", by + fs * 1.05);
+      bulleR.setAttribute("x", bx); bulleR.setAttribute("y", by);
+      bulleR.setAttribute("width", 120 * k); bulleR.setAttribute("height", fs * 1.5);
+      bulleR.setAttribute("stroke-width", 3 * k); bulleR.setAttribute("rx", 8 * k);
+      bulle.setAttribute("opacity", "1");
+    } else bulle.setAttribute("opacity", "0");
+    // Cercle rouge
+    if (b.ring) {
+      const t0 = b.cur ? 1700 : 900;
+      const v = reduit ? 1 : ease((t - t0) / 600);
+      const [x, y, r] = b.ring;
+      ring.setAttribute("cx", x); ring.setAttribute("cy", y); ring.setAttribute("r", r);
+      const circ = 2 * Math.PI * r;
+      ring.setAttribute("stroke-dasharray", circ);
+      ring.setAttribute("stroke-dashoffset", (circ * (1 - v)).toFixed(1));
+      ring.setAttribute("stroke-width", Math.max(3 * k, 5 * k * 1.2));
+      ring.setAttribute("opacity", v > 0 ? "1" : "0");
+    } else ring.setAttribute("opacity", "0");
+  }
+
+  const fmt = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  function barre() {
+    const pos = Math.min(total, debut[i] + t);
+    $("progB").style.width = (pos / total * 100).toFixed(2) + "%";
+    $("prog").setAttribute("aria-valuenow", Math.round(pos / total * 100));
+    $("temps").textContent = `${fmt(pos)} / ${fmt(total)}`;
+  }
+
+  function boucle(now) {
+    const dt = Math.min(100, now - derniere); derniere = now;
+    if (lecture) {
+      t += dt;
+      if (t >= B[i].dur && !(voix && parle)) {
+        if (i < B.length - 1) entrer(i + 1);
+        else { t = B[i].dur; lecture = false; $("lecture").textContent = "Revoir"; }
+      }
+    }
+    dessiner(); barre();
+    requestAnimationFrame(boucle);
+  }
+
+  function basculer() {
+    if (!lecture && i === B.length - 1 && t >= B[i].dur) { lecture = true; $("lecture").textContent = "Pause"; entrer(0); return; }
+    lecture = !lecture;
+    $("lecture").textContent = lecture ? "Pause" : "Lecture";
+    if (!lecture) { try { speechSynthesis.cancel(); } catch (e) {} parle = false; }
+    else { t = 0; parler(B[i].txt); }
+  }
+  $("lecture").addEventListener("click", basculer);
+  $("prec").addEventListener("click", () => aller(i - 1));
+  $("suiv").addEventListener("click", () => aller(i + 1));
+  $("voix").addEventListener("click", () => {
+    voix = !voix;
+    $("voix").setAttribute("aria-pressed", String(voix));
+    $("voix").textContent = voix ? "Voix : oui" : "Voix : non";
+    if (voix && !("speechSynthesis" in window)) { $("voix").textContent = "Voix indisponible"; voix = false; return; }
+    if (voix) { t = 0; if (!lecture) { lecture = true; $("lecture").textContent = "Pause"; } parler(B[i].txt); }
+    else { try { speechSynthesis.cancel(); } catch (e) {} parle = false; }
+  });
+  $("prog").addEventListener("click", (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const pos = (e.clientX - r.left) / r.width * total;
+    let n = debut.findIndex((d, k) => pos >= d && pos < d + B[k].dur);
+    aller(n < 0 ? B.length - 1 : n);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.target.closest && e.target.closest("button")) { if (e.key === " ") return; }
+    if (e.key === " ") { e.preventDefault(); basculer(); }
+    else if (e.key === "ArrowRight") aller(i + 1);
+    else if (e.key === "ArrowLeft") aller(i - 1);
+  });
+
+  const depuisAdresse = () => {
+    const m = /^#etape-(\d+)$/.exec(location.hash);
+    const n = m ? B.findIndex((b) => b.c === Number(m[1]) - 1) : -1;
+    return n < 0 ? 0 : n;
+  };
+  window.addEventListener("hashchange", () => aller(depuisAdresse()));
+  entrer(depuisAdresse()); dessiner(); barre();
+  requestAnimationFrame((n) => { derniere = n; requestAnimationFrame(boucle); });
+})();
+</script>

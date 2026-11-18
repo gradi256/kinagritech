@@ -1,3 +1,8 @@
 /target
 *.db
 *.db-journal
+
+# Python (scripts Blender)
+__pycache__/
+*.pyc
+*.blend1

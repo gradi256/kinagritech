@@ -1,0 +1,575 @@
+<title>Maquette AgriKin 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout : scène 3D pleine hauteur à gauche, pupitre de commande à droite (empilés sous 820 px). */
+:root {
+  --bg: #eef1ea; --panel: #fbfcf8; --ink: #1d2a20; --muted: #5b685d; --line: #d3dacd;
+  --accent: #2f7d4a; --accent-ink: #ffffff; --scene: #dde5d6; --soil: #d8c39b;
+  --ok: #2f7d4a; --warn: #b7791f; --crit: #b83a2e; --sim: #6b7bb8;
+  --display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --body: "Inter", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111712; --panel: #182019; --ink: #e2e9de; --muted: #98a59a; --line: #2b362d;
+  --accent: #5cbf7d; --accent-ink: #0d1a11; --scene: #0e1410; --soil: #8f7a58;
+  --ok: #5cbf7d; --warn: #e0a84a; --crit: #ec7464; --sim: #9aa8e6; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111712; --panel: #182019; --ink: #e2e9de; --muted: #98a59a; --line: #2b362d;
+  --accent: #5cbf7d; --accent-ink: #0d1a11; --scene: #0e1410; --soil: #8f7a58;
+  --ok: #5cbf7d; --warn: #e0a84a; --crit: #ec7464; --sim: #9aa8e6; color-scheme: dark }
+html, body { height: 100%; }
+.toast { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: 14px; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--panel); border: 1px solid var(--crit); color: var(--crit); font-size: 13px; pointer-events: none; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 14px; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: 100%; }
+.stage { position: relative; min-width: 0; min-height: 0; background: var(--scene); }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.stage-tag { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); top: 16px; display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
+.stage-tag h1 { font-family: var(--display); font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+.stage-tag p { margin: 0; color: var(--muted); font-size: 12px; }
+.hint { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); bottom: 14px; color: var(--muted); font-size: 12px; pointer-events: none; }
+.panel { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding-block: 18px 28px; padding-left: 18px; padding-right: max(18px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 22px; }
+section { display: flex; flex-direction: column; gap: 10px; }
+h2 { font-family: var(--display); font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; margin: 0; color: var(--muted); font-weight: 500; }
+.row { display: grid; grid-template-columns: 112px minmax(0, 1fr) 46px; align-items: center; gap: 8px; }
+.row label { font-size: 13px; }
+.row output { font-family: var(--mono); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: 500 13px var(--body); border-radius: 8px; padding: 8px 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: default; }
+.readout { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 13px; }
+.readout dt { color: var(--muted); }
+.readout dd { margin: 0; font-family: var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+.chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font: 500 12px var(--body); border: 1px solid currentColor; }
+.chip.ok { color: var(--ok); } .chip.warn { color: var(--warn); } .chip.crit { color: var(--crit); } .chip.sim { color: var(--sim); } .chip.neutral { color: var(--muted); }
+.note { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0; }
+.pad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(2, 40px); gap: 6px; }
+.pad button { padding: 0; font-size: 16px; }
+.pad .up { grid-column: 2; grid-row: 1; } .pad .left { grid-column: 1; grid-row: 2; } .pad .down { grid-column: 2; grid-row: 2; } .pad .right { grid-column: 3; grid-row: 2; }
+.drive { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.toggles { display: flex; flex-direction: column; gap: 8px; }
+.toggles label { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.parts button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; text-align: left; background: transparent; border-color: transparent; padding: 6px 8px; }
+.parts button[aria-pressed="true"] { border-color: var(--accent); background: var(--bg); }
+.parts .qty { color: var(--muted); font-family: var(--mono); font-size: 11px; margin-left: 4px; }
+.info { font-size: 12.5px; line-height: 1.5; color: var(--ink); border-left: 2px solid var(--accent); padding-left: 10px; margin: 0; }
+.legend { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 820px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: 56vh auto; height: auto; }
+  html, body { height: auto; }
+  .stage { height: 56vh; }
+  .panel { border-left: 0; border-top: 1px solid var(--line); overflow: visible; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="app">
+  <div class="stage">
+    <canvas id="scene" aria-label="Maquette 3D du robot AgriKin, manipulable à la souris ou au doigt"></canvas>
+    <div class="stage-tag"><h1>AgriKin</h1><p>Robot de mesure d'humidité du sol · maquette à l'échelle (cm)</p></div>
+    <p class="hint">Glisser : tourner · Molette / pincer : zoom · Clic droit : déplacer la vue</p>
+    <p class="toast" id="toast" role="status" hidden>Obstacle détecté : le robot s'arrête.</p>
+  </div>
+
+  <aside class="panel">
+    <section aria-labelledby="t-bras">
+      <h2 id="t-bras">Bras robotisé · 5 servomoteurs</h2>
+      <div class="row"><label for="s0">Base (rotation)</label><input id="s0" type="range" min="-90" max="90" value="0"><output id="o0">0°</output></div>
+      <div class="row"><label for="s1">Épaule</label><input id="s1" type="range" min="-30" max="100" value="-20"><output id="o1">-20°</output></div>
+      <div class="row"><label for="s2">Coude</label><input id="s2" type="range" min="0" max="150" value="140"><output id="o2">140°</output></div>
+      <div class="row"><label for="s3">Poignet</label><input id="s3" type="range" min="-90" max="90" value="20"><output id="o3">20°</output></div>
+      <div class="row"><label for="s4">Rotation sonde</label><input id="s4" type="range" min="-90" max="90" value="0"><output id="o4">0°</output></div>
+      <div class="buttons">
+        <button id="btnMesure" class="primary" type="button">Prendre une mesure</button>
+        <button id="btnTransport" type="button">Position transport</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="t-mesure">
+      <h2 id="t-mesure">Dernière mesure (simulée)</h2>
+      <dl class="readout" id="readout">
+        <dt>Zone</dt><dd id="rZone">—</dd>
+        <dt>Valeur brute (ADC 12 bits)</dt><dd id="rBrute">—</dd>
+        <dt>Indice relatif</dt><dd id="rIndice">—</dd>
+        <dt>Décision</dt><dd><span class="chip neutral" id="rDecision">En attente</span></dd>
+      </dl>
+      <p class="note">I = 100 × (r − r<sub>sec</sub>) / (r<sub>humide</sub> − r<sub>sec</sub>), avec r<sub>sec</sub> = 2800 et r<sub>humide</sub> = 1200 : valeurs d'exemple à remplacer par l'étalonnage réel du capteur. Sonde hors du sol : mesure invalide, incident seulement.</p>
+    </section>
+
+    <section aria-labelledby="t-conduite">
+      <h2 id="t-conduite">Conduite · manette PS2 simulée</h2>
+      <div class="drive">
+        <div class="pad" role="group" aria-label="Croix directionnelle">
+          <button class="up" type="button" data-k="up" aria-label="Avancer">▲</button>
+          <button class="left" type="button" data-k="left" aria-label="Tourner à gauche">◀</button>
+          <button class="down" type="button" data-k="down" aria-label="Reculer">▼</button>
+          <button class="right" type="button" data-k="right" aria-label="Tourner à droite">▶</button>
+        </div>
+        <p class="note">Maintenir un bouton, ou utiliser les flèches du clavier. Le robot est télécommandé : aucun déplacement ni arrosage automatique.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="t-aff">
+      <h2 id="t-aff">Affichage</h2>
+      <div class="toggles">
+        <label><input id="tSim" type="checkbox"> Mettre en évidence le matériel déjà acheté</label>
+        <label><input id="tLid" type="checkbox"> Fermer le boîtier électronique</label>
+        <label><input id="tFollow" type="checkbox" checked> Caméra qui suit le robot</label>
+      </div>
+      <div class="legend"><span class="chip ok">Acheté</span><span class="chip sim">Simulé (à acheter)</span></div>
+    </section>
+
+    <section aria-labelledby="t-comp">
+      <h2 id="t-comp">Composants de l'étude de faisabilité</h2>
+      <ul class="parts" id="partsList"></ul>
+      <p class="info" id="partInfo">Sélectionnez un composant pour le repérer sur la maquette.</p>
+    </section>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+  "use strict";
+  const D = Math.PI / 180;
+  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+  // ---------- Inventaire (étude de faisabilité, section 5) ----------
+  const PARTS = {
+    esp32:     { label: "Carte ESP32 (DevKit USB-C)", qty: "1", statut: "achete", info: "Cerveau du robot : Wi-Fi vers l'API Axum, lecture du capteur (ADC), pilotage des moteurs et des servos. Montée sur la plaque d'essai." },
+    capteur:   { label: "Capteur capacitif d'humidité v1.2", qty: "1", statut: "achete", info: "Sonde 98 × 23 mm, 3,3–5,5 V, sortie analogique AOUT. Portée en bout de bras et enfoncée dans le sol à chaque étape de mission." },
+    breadboard:{ label: "Plaque d'essai 400 points", qty: "1", statut: "achete", info: "Plaque 82 × 55 mm dans le boîtier : reçoit l'ESP32, les LEDs d'état et les boutons-poussoirs." },
+    fils:      { label: "Fils de connexion (jumpers)", qty: "2 lots", statut: "achete", info: "Liaisons ESP32 ↔ driver moteur, servos et capteur." },
+    leds:      { label: "LEDs vertes d'état", qty: "≈10", statut: "achete", info: "Témoins : sous tension, Wi-Fi connecté, mesure en cours." },
+    boutons:   { label: "Boutons-poussoirs", qty: "≈6", statut: "achete", info: "Réinitialisation, démarrage de mission, test manuel du capteur." },
+    usbc:      { label: "Câble USB-C", qty: "1", statut: "achete", info: "Programmation et alimentation de l'ESP32 sur l'ordinateur. Non monté sur le robot." },
+    chassis:   { label: "Châssis 4 roues (découpe laser)", qty: "1", statut: "simule", info: "Deux plateaux 26 × 16 cm reliés par entretoises. Roues de 66 mm." },
+    moteurs:   { label: "Moteurs DC à réducteur", qty: "4", statut: "simule", info: "Un moteur par roue, pilotés deux à deux (gauche/droite) par le driver." },
+    driver:    { label: "Driver moteur L298N", qty: "1", statut: "simule", info: "Double pont en H avec dissipateur : reçoit les ordres de l'ESP32." },
+    batterie:  { label: "Batterie Li-ion 2S + support", qty: "1", statut: "simule", info: "Deux cellules 18650 (7,4 V) dans leur coupleur, sous le plateau supérieur." },
+    dcdc:      { label: "Convertisseur DC-DC + protections", qty: "1", statut: "simule", info: "Abaisse 7,4 V vers 5 V pour l'ESP32 et les servos ; fusible et régulateur." },
+    inter:     { label: "Interrupteur général", qty: "1", statut: "simule", info: "Coupe la batterie. L'étude indique 13 : quantité à confirmer." },
+    boitier:   { label: "Boîtier électronique (impression 3D)", qty: "1", statut: "simule", info: "Protège la plaque d'essai et l'ESP32. Couvercle amovible." },
+    bras:      { label: "Bras imprimé en 3D", qty: "1", statut: "simule", info: "Base tournante, épaule, coude, poignet et support de sonde (tâche 4 de l'étude)." },
+    servos:    { label: "Servomoteurs", qty: "5", statut: "simule", info: "3 servos couple fort (base, épaule, coude), 2 micro-servos (poignet, rotation sonde)." },
+    manette:   { label: "Manette PS2 + récepteur", qty: "1", statut: "simule", info: "Commande à distance du déplacement et du bras par l'opérateur." },
+    visserie:  { label: "Visserie et supports", qty: "1 lot", statut: "simule", info: "Entretoises, vis M3, équerres moteurs." },
+  };
+  Object.values(PARTS).forEach((p) => { p.meshes = []; });
+
+  // ---------- Scène ----------
+  const canvas = document.getElementById("scene");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, 1, 1, 3000);
+  camera.position.set(70, 55, 75);
+  const controls = new THREE.OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.target.set(5, 10, 0);
+  controls.maxPolarAngle = Math.PI * 0.49;
+  controls.minDistance = 25; controls.maxDistance = 400;
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x6b5a45, 0.75));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+  sun.position.set(60, 120, 40); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 10, far: 300 });
+  scene.add(sun); scene.add(sun.target);
+
+  // Textures procédurales : grain de sable et sillons de culture
+  function noiseTex(lo, hi, rep, furrows) {
+    const s = 256, c = document.createElement("canvas"); c.width = c.height = s;
+    const g = c.getContext("2d"); const d = g.createImageData(s, s);
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      let v = lo + Math.random() * (hi - lo);
+      if (furrows) v *= 0.78 + 0.22 * Math.abs(Math.sin((y / s) * Math.PI * 4));
+      const i = (y * s + x) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255;
+    }
+    g.putImageData(d, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); return t;
+  }
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0xd8c39b, roughness: 1, map: noiseTex(190, 255, [30, 20]) });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(460, 300), groundMat);
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+  function applyTheme() {
+    scene.background = new THREE.Color(css("--scene"));
+    groundMat.color = new THREE.Color(css("--soil"));
+  }
+
+  // Zones de la parcelle (mêmes noms que l'application web)
+  const ZONES = [
+    { nom: "Zone A", x0: -150, x1: -50, indice: 24, sol: 0xc9ab7c, plante: "seche" },
+    { nom: "Zone B", x0: -50, x1: 50, indice: 52, sol: 0x9c7b52, plante: "mais" },
+    { nom: "Zone C", x0: 50, x1: 150, indice: 78, sol: 0x6b5238, plante: "dense" },
+  ];
+  ZONES.forEach((z) => {
+    const w = z.x1 - z.x0;
+    // Planche de culture : terre labourée, plus sombre quand elle est plus humide
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w - 6, 116), new THREE.MeshStandardMaterial({ color: z.sol, roughness: 1, map: noiseTex(170, 255, [3, 5], true) }));
+    m.rotation.x = -Math.PI / 2; m.position.set((z.x0 + z.x1) / 2, 0.05, 0); m.receiveShadow = true; scene.add(m);
+    const c = document.createElement("canvas"); c.width = 256; c.height = 72;
+    const g = c.getContext("2d"); g.fillStyle = "rgba(255,255,255,0.88)"; g.fillRect(48, 8, 160, 56);
+    g.fillStyle = "#1d2a20"; g.font = "600 34px Inter, Arial"; g.textAlign = "center"; g.fillText(z.nom, 128, 48);
+    const lab = new THREE.Mesh(new THREE.PlaneGeometry(32, 9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+    lab.rotation.x = -Math.PI / 2; lab.position.set((z.x0 + z.x1) / 2, 0.12, -66); scene.add(lab);
+  });
+
+  // ---------- Fabrique de pièces ----------
+  function mk(geo, color, part, opts = {}) {
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: opts.rough ?? 0.6, metalness: opts.metal ?? 0.05, transparent: true, opacity: 1 });
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true; m.receiveShadow = true;
+    m.userData.baseColor = new THREE.Color(color);
+    if (part) PARTS[part].meshes.push(m);
+    return m;
+  }
+  const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+  const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
+
+  const C = { pla: 0xe2833a, plaDark: 0xc96a24, acrylic: 0x2c3e50, tire: 0x1c1c1c, hub: 0xf2c230, motor: 0xf2c230, servo: 0x2a5db0, sg90: 0x3a7bd5, pcbRed: 0xc0392b, pcbBlue: 0x1f5fa8, black: 0x161616, white: 0xf2f2ee, brass: 0xc8a24a, cell: 0x29a3b8, metal: 0x9aa3a8 };
+
+  const robot = new THREE.Group(); scene.add(robot);
+  const body = new THREE.Group(); robot.add(body);
+
+  // Châssis : deux plateaux + entretoises
+  body.add(at(mk(box(26, 0.3, 16), C.acrylic, "chassis", { rough: 0.3 }), 0, 5.0, 0));
+  body.add(at(mk(box(22, 0.3, 16), C.acrylic, "chassis", { rough: 0.3 }), 0, 9.3, 0));
+  [[-10, -7], [-10, 7], [10, -7], [10, 7]].forEach(([x, z]) =>
+    body.add(at(mk(new THREE.CylinderGeometry(0.35, 0.35, 4, 10), C.brass, "visserie", { metal: 0.7, rough: 0.3 }), x, 7.15, z)));
+
+  // Roues et moteurs
+  const wheels = [];
+  [[8.5, 1], [8.5, -1], [-8.5, 1], [-8.5, -1]].forEach(([x, s]) => {
+    const w = new THREE.Group(); w.position.set(x, 3.3, s * 9.6);
+    const tire = mk(new THREE.CylinderGeometry(3.3, 3.3, 2.6, 32), C.tire, "chassis", { rough: 0.95 });
+    tire.rotation.x = Math.PI / 2; w.add(tire);
+    const hub = mk(new THREE.CylinderGeometry(1.6, 1.6, 2.7, 6), C.hub, "chassis"); hub.rotation.x = Math.PI / 2; w.add(hub);
+    for (let i = 0; i < 4; i++) { const sp = mk(box(0.5, 5.6, 2.75), C.hub, "chassis"); sp.rotation.z = i * Math.PI / 4; w.add(sp); }
+    body.add(w); wheels.push(w);
+    const mot = at(mk(box(6.5, 2.2, 2.7), C.motor, "moteurs"), x - Math.sign(x) * 3.2, 3.3, s * 6.6); body.add(mot);
+    body.add(at(mk(new THREE.CylinderGeometry(0.4, 0.4, 2.6, 8), C.metal, "moteurs", { metal: 0.8 }), x, 3.3, s * 8.2).rotateX(Math.PI / 2));
+  });
+
+  // Plateau inférieur : batterie, driver, DC-DC
+  body.add(at(mk(box(7.7, 2.0, 4.1), C.black, "batterie"), -6, 6.15, 0));
+  [-1, 1].forEach((s) => { const cell = mk(new THREE.CylinderGeometry(0.9, 0.9, 6.5, 18), C.cell, "batterie", { rough: 0.35 }); cell.rotation.z = Math.PI / 2; body.add(at(cell, -6, 6.9, s * 0.95)); });
+  body.add(at(mk(box(4.3, 0.16, 4.3), C.pcbRed, "driver"), 4, 5.25, -3));
+  for (let i = 0; i < 7; i++) body.add(at(mk(box(0.25, 2.2, 2.4), C.black, "driver", { metal: 0.5 }), 2.6 + i * 0.45, 6.4, -3));
+  body.add(at(mk(box(2.6, 1.0, 1.4), C.black, "driver"), 4, 5.8, -0.9));
+  body.add(at(mk(box(4.3, 0.16, 2.1), C.pcbBlue, "dcdc"), 3, 5.25, 4));
+  body.add(at(mk(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 12), C.metal, "dcdc"), 2, 5.8, 4));
+  body.add(at(mk(box(1.4, 0.9, 0.8), C.black, "inter"), -11, 9.9, 7.4));
+  body.add(at(mk(box(0.5, 0.5, 0.3), C.pcbRed, "inter"), -11, 10.4, 7.4));
+
+  // Boîtier électronique et contenu
+  const caseG = new THREE.Group(); caseG.position.set(-4.5, 9.45, 0); body.add(caseG);
+  const CW = 11, CD = 9, CH = 4.6, T = 0.25;
+  caseG.add(at(mk(box(CW, T, CD), C.pla, "boitier"), 0, T / 2, 0));
+  caseG.add(at(mk(box(CW, CH, T), C.pla, "boitier"), 0, CH / 2, CD / 2));
+  caseG.add(at(mk(box(CW, CH, T), C.pla, "boitier"), 0, CH / 2, -CD / 2));
+  caseG.add(at(mk(box(T, CH, CD), C.pla, "boitier"), CW / 2, CH / 2, 0));
+  caseG.add(at(mk(box(T, CH, CD), C.pla, "boitier"), -CW / 2, CH / 2, 0));
+  const lid = at(mk(box(CW + 0.3, T, CD + 0.3), C.plaDark, "boitier"), 0, CH + T / 2, 0); lid.visible = false; caseG.add(lid);
+
+  const bb = new THREE.Group(); bb.position.set(0, T, 0); caseG.add(bb);
+  bb.add(at(mk(box(8.2, 0.85, 5.5), C.white, "breadboard", { rough: 0.8 }), 0, 0.425, 0));
+  [-1, 1].forEach((s) => { bb.add(at(mk(box(8.0, 0.02, 0.08), 0xd23b3b, "breadboard"), 0, 0.86, s * 2.45)); bb.add(at(mk(box(8.0, 0.02, 0.08), 0x2f6fd0, "breadboard"), 0, 0.86, s * 2.15)); });
+  const esp = new THREE.Group(); esp.position.set(0.6, 0.85, 0); bb.add(esp);
+  esp.add(at(mk(box(5.5, 0.16, 2.8), C.black, "esp32"), 0, 0.9, 0));
+  esp.add(at(mk(box(1.8, 0.32, 1.6), C.metal, "esp32", { metal: 0.8, rough: 0.25 }), 1.6, 1.13, 0));
+  esp.add(at(mk(box(0.9, 0.35, 0.8), C.metal, "esp32", { metal: 0.6 }), -2.65, 1.12, 0));
+  [-1, 1].forEach((s) => esp.add(at(mk(box(5.0, 0.8, 0.25), C.black, "esp32"), 0, 0.42, s * 1.25)));
+  for (let i = 0; i < 4; i++) {
+    const led = mk(new THREE.SphereGeometry(0.22, 12, 10), 0x39d353, "leds", { rough: 0.2 });
+    led.material.emissive = new THREE.Color(0x1f8f31); led.material.emissiveIntensity = i === 0 ? 1.2 : 0.25;
+    bb.add(at(led, -3.4 + i * 0.6, 1.15, 1.7)); bb.add(at(mk(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 4), C.metal, "leds"), -3.4 + i * 0.6, 0.95, 1.7));
+  }
+  for (let i = 0; i < 3; i++) { bb.add(at(mk(box(0.6, 0.35, 0.6), C.black, "boutons"), -3.3 + i * 0.9, 1.03, -1.7)); bb.add(at(mk(new THREE.CylinderGeometry(0.18, 0.18, 0.2, 12), 0xc0392b, "boutons"), -3.3 + i * 0.9, 1.3, -1.7)); }
+
+  // Fils de connexion
+  const wire = (pts, color) => {
+    const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+    body.add(mk(new THREE.TubeGeometry(curve, 40, 0.09, 6, false), color, "fils", { rough: 0.5 }));
+  };
+  wire([[-4, 11.2, -1], [-1, 12.5, -3.5], [2, 10, -4.6], [3.5, 7.6, -4.4], [4.5, 7.0, -3.4]], 0xe74c3c);
+  wire([[-3.5, 11.2, -1.2], [-0.5, 12.8, -3.9], [2.3, 9.8, -5.0], [3.8, 7.4, -4.6], [5.0, 7.0, -3.6]], 0xf39c12);
+  wire([[-3, 11.2, -1.4], [0, 13, -4.2], [2.6, 9.6, -5.4], [4.1, 7.2, -4.8], [5.5, 7.0, -3.8]], 0xf1c40f);
+  wire([[-2.5, 11.2, 1.2], [0.5, 12.5, 3.4], [3, 9.5, 5.4], [3.2, 6.2, 4.6]], 0x8e44ad);
+  wire([[-1.5, 11.2, 1.0], [2, 13.5, 2.2], [5.5, 12.5, 0.8], [6, 11, 0.4]], 0x27ae60);
+
+  // ---------- Bras à 5 servos ----------
+  const arm = {};
+  const armRoot = new THREE.Group(); armRoot.position.set(6, 9.45, 0); body.add(armRoot);
+  armRoot.add(at(mk(box(4, 3.7, 2), C.servo, "servos"), 0, 1.85, 0));
+  arm.yaw = new THREE.Group(); arm.yaw.position.y = 3.7; armRoot.add(arm.yaw);
+  arm.yaw.add(at(mk(new THREE.CylinderGeometry(2.5, 2.5, 0.6, 32), C.pla, "bras"), 0, 0.3, 0));
+  [-1, 1].forEach((s) => arm.yaw.add(at(mk(box(2.4, 3.2, 0.4), C.pla, "bras"), 0, 2.0, s * 1.7)));
+  arm.yaw.add(at(mk(box(2.0, 2.4, 3.0), C.servo, "servos"), 0, 2.8, 0));
+  arm.shoulder = new THREE.Group(); arm.shoulder.position.y = 3; arm.yaw.add(arm.shoulder);
+  [-1, 1].forEach((s) => arm.shoulder.add(at(mk(box(1.6, 10, 0.4), C.pla, "bras"), 0, 5, s * 1.3)));
+  arm.shoulder.add(at(mk(new THREE.CylinderGeometry(0.9, 0.9, 3.2, 20), C.white, "servos").rotateX(Math.PI / 2), 0, 0, 0));
+  arm.elbow = new THREE.Group(); arm.elbow.position.y = 10; arm.shoulder.add(arm.elbow);
+  arm.elbow.add(at(mk(box(2.2, 2.2, 2.4), C.servo, "servos"), 0, 0, 0));
+  [-1, 1].forEach((s) => arm.elbow.add(at(mk(box(1.4, 9, 0.35), C.pla, "bras"), 0, 4.5, s * 0.9)));
+  arm.wrist = new THREE.Group(); arm.wrist.position.y = 9; arm.elbow.add(arm.wrist);
+  arm.wrist.add(at(mk(box(2.3, 1.2, 2.2), C.sg90, "servos"), 0, 0, 0));
+  arm.wrist.add(at(mk(box(1.2, 3, 0.5), C.pla, "bras"), 0, 1.5, 0));
+  arm.roll = new THREE.Group(); arm.roll.position.y = 3; arm.wrist.add(arm.roll);
+  arm.roll.add(at(mk(box(1.2, 1.0, 2.3), C.sg90, "servos"), 0, 0.2, 0));
+  arm.roll.add(at(mk(box(2.9, 1.2, 0.8), C.plaDark, "bras"), 0, 0.9, 0));
+
+  // Capteur capacitif v1.2 (98 × 23 mm), pointe vers l'extérieur du bras
+  const sensor = new THREE.Group(); sensor.position.y = 1.2; arm.roll.add(sensor);
+  const shape = new THREE.Shape();
+  shape.moveTo(-1.15, 0); shape.lineTo(1.15, 0); shape.lineTo(1.15, 8.6); shape.lineTo(0, 9.8); shape.lineTo(-1.15, 8.6); shape.lineTo(-1.15, 0);
+  const sGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.16, bevelEnabled: false }); sGeo.translate(0, 0, -0.08);
+  sensor.add(mk(sGeo, C.black, "capteur", { rough: 0.4 }));
+  const tc = document.createElement("canvas"); tc.width = 512; tc.height = 128;
+  const tg = tc.getContext("2d"); tg.fillStyle = "#f5f5f5"; tg.font = "italic 40px Arial"; tg.fillText("Capacitive Soil", 30, 52); tg.fillText("Moisture Sensor  v1.2", 30, 104);
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(tc), transparent: true }));
+  label.rotation.z = Math.PI / 2; label.position.set(0, 5.4, 0.09); sensor.add(label);
+  sensor.add(at(mk(box(0.9, 0.6, 0.5), C.white, "capteur"), 0, 0.5, 0.3));
+  sensor.add(at(mk(box(0.6, 0.6, 0.15), 0x333333, "capteur"), -0.5, 1.6, 0.15));
+  const tip = new THREE.Object3D(); tip.position.y = 9.8; sensor.add(tip);
+
+  // Manette PS2 (posée au sol, à côté de l'opérateur)
+  const pad = new THREE.Group(); pad.position.set(-150, 1.2, 100); pad.rotation.y = 0.5; scene.add(pad);
+  pad.add(at(mk(box(10, 2, 4.6), 0x30343b, "manette", { rough: 0.5 }), 0, 0, 0));
+  [-1, 1].forEach((s) => { const g = mk(new THREE.CylinderGeometry(1.6, 1.3, 5, 16), 0x30343b, "manette"); g.rotation.x = Math.PI / 2 - 0.3; pad.add(at(g, s * 4.3, -0.4, 2.6)); pad.add(at(mk(new THREE.CylinderGeometry(0.7, 0.7, 0.8, 16), 0x111111, "manette"), s * 1.8, 1.2, 1.2)); });
+  pad.add(at(mk(box(3, 0.6, 1.6), 0x22252b, "manette"), 0, 0.9, 3.1));
+  const recv = at(mk(box(2.2, 0.8, 1.3), 0x30343b, "manette"), 2, 10.2, -6.5); body.add(recv);
+
+  // ---------- Terrain : plantes, obstacles, clôture ----------
+  // Chaque obstacle est un disque { x, z, r } au sol ; le robot (rayon ROBOT_R) ne peut pas le chevaucher.
+  const OBST = [];
+  const ROBOT_R = 15;
+  const deco = (geo, color, rough = 0.9) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: rough })); m.castShadow = true; m.receiveShadow = true; return m; };
+  const leafGeo = new THREE.SphereGeometry(1, 10, 6);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  function plant(type, x, z) {
+    const p = new THREE.Group(); p.position.set(x, 0, z); p.rotation.y = rnd(0, Math.PI * 2);
+    if (type === "dense") {
+      // Légumes feuillus bien irrigués : touffe large et vert foncé
+      for (let i = 0; i < 6; i++) { const b = deco(leafGeo, i % 2 ? 0x2f7a3a : 0x3f8f45, 0.7); b.scale.set(rnd(2.6, 3.6), rnd(2.0, 3.0), rnd(2.6, 3.6)); b.position.set(rnd(-2, 2), rnd(2, 4.5), rnd(-2, 2)); p.add(b); }
+      OBST.push({ x, z, r: 4.5 });
+    } else {
+      const seche = type === "seche";
+      const h = seche ? rnd(8, 12) : rnd(18, 26);
+      const stem = deco(new THREE.CylinderGeometry(0.35, 0.55, h, 8), seche ? 0x9c8a4a : 0x6f9a3a); stem.position.y = h / 2; p.add(stem);
+      const n = seche ? 4 : 7;
+      for (let i = 0; i < n; i++) {
+        const pivot = new THREE.Group(); pivot.position.y = h * (0.3 + 0.6 * i / n); pivot.rotation.y = i * 2.4; p.add(pivot);
+        const len = seche ? rnd(3, 4.5) : rnd(6, 9);
+        const leaf = deco(leafGeo, seche ? (i % 2 ? 0xb59a4a : 0xa08236) : (i % 2 ? 0x5f9e3a : 0x4d8c30), 0.75);
+        leaf.scale.set(len / 2, 0.12, seche ? 0.5 : 0.9); leaf.position.x = len / 2 - 0.3;
+        leaf.rotation.z = -(seche ? rnd(0.5, 0.9) : rnd(0.15, 0.45)); pivot.add(leaf);
+      }
+      if (!seche) { const cob = deco(new THREE.CylinderGeometry(0.7, 0.5, 3.5, 8), 0xe2c25a, 0.6); cob.position.set(0.8, h * 0.62, 0); cob.rotation.z = -0.35; p.add(cob); }
+      OBST.push({ x, z, r: 3.5 });
+    }
+    scene.add(p);
+  }
+  // Quatre rangs par zone, avec une allée centrale de 48 cm pour le robot
+  ZONES.forEach((zn) => {
+    [-44, -24, 24, 44].forEach((rz) => {
+      for (let x = zn.x0 + 9; x <= zn.x1 - 9; x += 14) plant(zn.plante, x + rnd(-1.5, 1.5), rz + rnd(-1.5, 1.5));
+    });
+  });
+
+  function rock(x, z, r) {
+    const m = deco(new THREE.DodecahedronGeometry(r, 0), 0x8d8a83, 0.95);
+    m.scale.y = 0.6; m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)); m.position.set(x, r * 0.35, z); scene.add(m);
+    OBST.push({ x, z, r: r * 0.95 });
+  }
+  [[-120, 82, 9], [-30, 92, 7], [60, 86, 11], [140, -86, 10], [-90, -90, 8], [30, -82, 6], [146, 0, 6], [-5, -100, 5]].forEach((a) => rock(...a));
+
+  // Arbre (manguier) en bordure
+  const tree = new THREE.Group(); tree.position.set(-172, 0, -92); scene.add(tree);
+  tree.add(at(deco(new THREE.CylinderGeometry(3.2, 4.2, 42, 12), 0x6b4a2f), 0, 21, 0));
+  [[0, 50, 0, 18], [-10, 44, 6, 13], [10, 45, -5, 14], [3, 58, 4, 12]].forEach(([x, y, z, r]) => tree.add(at(deco(new THREE.SphereGeometry(r, 16, 12), 0x3c7a34, 0.8), x, y, z)));
+  OBST.push({ x: -172, z: -92, r: 5 });
+
+  // Citerne d'eau (arrosage manuel décidé par le gestionnaire)
+  const tank = new THREE.Group(); tank.position.set(172, 0, 90); scene.add(tank);
+  tank.add(at(deco(new THREE.CylinderGeometry(12, 12, 26, 28), 0x2f6db5, 0.4), 0, 13, 0));
+  tank.add(at(deco(new THREE.CylinderGeometry(3, 3, 2, 16), 0x24508a, 0.4), 0, 27, 0));
+  OBST.push({ x: 172, z: 90, r: 12.5 });
+
+  // Souche
+  scene.add(at(deco(new THREE.CylinderGeometry(4.5, 5.5, 6, 12), 0x7a5634), 100, 3, -96));
+  OBST.push({ x: 100, z: -96, r: 5.5 });
+  OBST.push({ x: -150, z: 100, r: 7 }); // manette posée au sol
+
+  // Clôture de la parcelle
+  const FX = 205, FZ = 128;
+  const postGeo = new THREE.CylinderGeometry(0.8, 0.8, 16, 8);
+  for (let x = -FX; x <= FX; x += 41) [-FZ, FZ].forEach((z) => scene.add(at(deco(postGeo, 0x8a6a45), x, 8, z)));
+  for (let z = -FZ + 32; z < FZ; z += 32) [-FX, FX].forEach((x) => scene.add(at(deco(postGeo, 0x8a6a45), x, 8, z)));
+  [5, 12].forEach((y) => {
+    [-FZ, FZ].forEach((z) => scene.add(at(deco(box(2 * FX, 0.8, 0.5), 0x9b7a52), 0, y, z)));
+    [-FX, FX].forEach((x) => scene.add(at(deco(box(0.5, 0.8, 2 * FZ), 0x9b7a52), x, y, 0)));
+  });
+
+  function libre(x, z) {
+    if (Math.abs(x) > FX - ROBOT_R || Math.abs(z) > FZ - ROBOT_R) return false;
+    return !OBST.some((o) => (x - o.x) ** 2 + (z - o.z) ** 2 < (o.r + ROBOT_R) ** 2);
+  }
+  const toast = document.getElementById("toast");
+  let toastTimer = null;
+  function signalerObstacle() {
+    toast.hidden = false; clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 1200);
+  }
+
+  // ---------- Cinématique ----------
+  const angles = [0, -20, 140, 20, 0];
+  function applyArm() {
+    arm.yaw.rotation.y = angles[0] * D;
+    arm.shoulder.rotation.z = -angles[1] * D;
+    arm.elbow.rotation.z = -angles[2] * D;
+    arm.wrist.rotation.z = -angles[3] * D;
+    arm.roll.rotation.y = angles[4] * D;
+    for (let i = 0; i < 5; i++) { document.getElementById("s" + i).value = Math.round(angles[i]); document.getElementById("o" + i).textContent = Math.round(angles[i]) + "°"; }
+  }
+  for (let i = 0; i < 5; i++) document.getElementById("s" + i).addEventListener("input", (e) => { anim = null; angles[i] = Number(e.target.value); applyArm(); });
+
+  let anim = null;
+  function moveArm(target, ms, done) {
+    const from = angles.slice(); const t0 = performance.now();
+    anim = (now) => {
+      const k = Math.min(1, (now - t0) / ms); const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      for (let i = 0; i < 5; i++) angles[i] = from[i] + (target[i] - from[i]) * e;
+      applyArm();
+      if (k >= 1) { anim = null; if (done) done(); }
+    };
+  }
+  const POSE_TRANSPORT = [0, -20, 140, 20, 0];
+  const POSE_MESURE = [0, 70, 80, 30, 0];
+  const btnMesure = document.getElementById("btnMesure");
+  btnMesure.addEventListener("click", () => {
+    btnMesure.disabled = true; setDecision("Mesure en cours…", "neutral");
+    moveArm(POSE_MESURE, 1600, () => { readSensor(); setTimeout(() => moveArm(POSE_TRANSPORT, 1400, () => { btnMesure.disabled = false; }), 1400); });
+  });
+  document.getElementById("btnTransport").addEventListener("click", () => moveArm(POSE_TRANSPORT, 1200));
+
+  // ---------- Lecture simulée ----------
+  const R_SEC = 2800, R_HUM = 1200;
+  const rZone = document.getElementById("rZone"), rBrute = document.getElementById("rBrute"), rIndice = document.getElementById("rIndice"), rDec = document.getElementById("rDecision");
+  function setDecision(txt, cls) { rDec.textContent = txt; rDec.className = "chip " + cls; }
+  function readSensor() {
+    const p = new THREE.Vector3(); tip.getWorldPosition(p);
+    const zone = ZONES.find((z) => p.x >= z.x0 && p.x < z.x1 && Math.abs(p.z) < 58);
+    rZone.textContent = zone ? zone.nom : "Hors parcelle";
+    if (p.y > -1 || !zone) {
+      rBrute.textContent = p.y > -1 ? "—" : "—"; rIndice.textContent = "—";
+      setDecision(p.y > -1 ? "Mesure invalide · incident" : "Hors parcelle · incident", "crit");
+      return;
+    }
+    const indice = Math.max(0, Math.min(100, zone.indice + (Math.random() * 6 - 3)));
+    const brute = Math.round(R_SEC - (indice / 100) * (R_SEC - R_HUM));
+    rBrute.textContent = String(brute);
+    rIndice.textContent = indice.toFixed(1) + " / 100";
+    if (indice < 30) setDecision("Sec · recommandation à valider", "warn");
+    else if (indice <= 70) setDecision("Optimal · aucune action", "ok");
+    else setDecision("Humide · arrosage inutile", "ok");
+  }
+
+  // ---------- Conduite ----------
+  const keys = { up: false, down: false, left: false, right: false };
+  const keyMap = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+  window.addEventListener("keydown", (e) => { if (keyMap[e.key] && e.target.tagName !== "INPUT") { keys[keyMap[e.key]] = true; e.preventDefault(); } });
+  window.addEventListener("keyup", (e) => { if (keyMap[e.key]) keys[keyMap[e.key]] = false; });
+  document.querySelectorAll(".pad button").forEach((b) => {
+    const k = b.dataset.k;
+    const on = (e) => { e.preventDefault(); keys[k] = true; }; const off = () => { keys[k] = false; };
+    b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointerleave", off); b.addEventListener("pointercancel", off);
+  });
+
+  // ---------- Affichage ----------
+  const tSim = document.getElementById("tSim");
+  function applyHighlight() {
+    Object.entries(PARTS).forEach(([id, p]) => p.meshes.forEach((m) => {
+      const sel = id === selected;
+      const ghost = tSim.checked && p.statut === "simule" && !sel;
+      m.material.opacity = ghost ? 0.18 : 1;
+      m.material.depthWrite = !ghost;
+      if (!(id === "leds")) m.material.emissive = new THREE.Color(sel ? 0x2f7d4a : (tSim.checked && p.statut === "achete" ? 0x1d5e33 : 0x000000));
+      m.material.emissiveIntensity = sel ? 0.6 : 0.5;
+    }));
+  }
+  tSim.addEventListener("change", applyHighlight);
+  document.getElementById("tLid").addEventListener("change", (e) => { lid.visible = e.target.checked; });
+  const tFollow = document.getElementById("tFollow");
+
+  let selected = null;
+  const list = document.getElementById("partsList"), info = document.getElementById("partInfo");
+  Object.entries(PARTS).forEach(([id, p]) => {
+    const li = document.createElement("li"); const b = document.createElement("button");
+    b.type = "button"; b.setAttribute("aria-pressed", "false"); b.dataset.id = id;
+    const name = document.createElement("span"); name.textContent = p.label;
+    const q = document.createElement("span"); q.className = "qty"; q.textContent = "× " + p.qty; name.append(q);
+    const chip = document.createElement("span"); chip.className = "chip " + (p.statut === "achete" ? "ok" : "sim"); chip.textContent = p.statut === "achete" ? "Acheté" : "Simulé";
+    b.append(name, chip);
+    b.addEventListener("click", () => {
+      selected = selected === id ? null : id;
+      list.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.id === selected)));
+      info.textContent = selected ? p.info : "Sélectionnez un composant pour le repérer sur la maquette.";
+      applyHighlight();
+    });
+    li.append(b); list.append(li);
+  });
+
+  // ---------- Boucle ----------
+  function resize() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(canvas.parentElement);
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  if (mq.addEventListener) mq.addEventListener("change", applyTheme);
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  applyTheme(); applyArm(); resize();
+
+  let last = performance.now(); const fwd = new THREE.Vector3();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (anim) anim(now);
+    const v = (keys.up ? 1 : 0) - (keys.down ? 1 : 0), w = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    if (v || w) {
+      robot.rotation.y += w * 1.3 * dt;
+      fwd.set(Math.cos(robot.rotation.y), 0, -Math.sin(robot.rotation.y));
+      const before = robot.position.clone();
+      const nx = before.x + fwd.x * v * 30 * dt, nz = before.z + fwd.z * v * 30 * dt;
+      // Le robot avance seulement si sa place est libre ; sinon il glisse le long de l'obstacle ou s'arrête.
+      if (v) {
+        if (libre(nx, nz)) robot.position.set(nx, 0, nz);
+        else if (libre(nx, before.z)) robot.position.x = nx;
+        else if (libre(before.x, nz)) robot.position.z = nz;
+        // Avancée réelle inférieure à la moitié de l'avancée demandée : le robot est bloqué.
+        if (robot.position.distanceTo(before) < Math.abs(v * 30 * dt) * 0.5) signalerObstacle();
+      }
+      wheels.forEach((wh, i) => { const side = i % 2 === 0 ? 1 : -1; wh.rotation.z -= (v * 30 * dt + side * w * 12 * dt) / 3.3; });
+      if (tFollow.checked) { const d = robot.position.clone().sub(before); camera.position.add(d); }
+    }
+    if (tFollow.checked) controls.target.lerp(new THREE.Vector3(robot.position.x, 10, robot.position.z), 0.15);
+    sun.position.set(robot.position.x + 60, 120, robot.position.z + 40); sun.target.position.copy(robot.position);
+    if (selected) { const k = 0.45 + 0.35 * Math.sin(now / 220); PARTS[selected].meshes.forEach((m) => { if (selected !== "leds") m.material.emissiveIntensity = k; }); }
+    controls.update(); renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>

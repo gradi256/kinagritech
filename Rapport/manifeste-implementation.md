@@ -570,3 +570,57 @@ Les 5 fonctionnalités identifiées comme « déjà prêtes côté backend » so
 - [`rapport-audit-frontend-ui.md`](file:///Users/pacifiquewangi/kin_agri_tech/rapport-audit-frontend-ui.md) — liste complète et à jour de ce qui reste à faire côté frontend.
 - [`rapport-conciliation-db-backend.md`](file:///Users/pacifiquewangi/kin_agri_tech/rapport-conciliation-db-backend.md) — état de la correspondance avec `robo.db`.
 - [`rapport-conciliation-finale-frontend-backend.md`](file:///Users/pacifiquewangi/kin_agri_tech/rapport-conciliation-finale-frontend-backend.md) — historique de la conciliation frontend/backend initiale.
+
+---
+
+## [2026-11-12T09:42:00+01:00] - Orchestration de la Phase 2 : Audit des 3 Couches, Alignement Base ↔ Backend ↔ Frontend et Clôture
+
+### 1. Contexte et méthode
+Session d'orchestration : audit en lecture seule des trois couches (base SQLite, backend Rust/Axum, frontend natif), arbitrage par le porteur du projet, puis exécution déléguée à deux sessions Claude Code dont le travail a été relu, revalidé et commité par l'orchestrateur. Les prompts des sessions et les contrats d'API sont conservés dans `orchestration/` (traçabilité).
+
+### 2. Phase 1 — Audit (lecture seule)
+- État initial : backend sain (`cargo check`/`clippy` propres, 30/30 tests), aucun commit dans `kin_agri_tech`, frontend hors dépôt Git.
+- Écarts bloquants relevés : identifiants de zone de repli silencieux dans le frontend (`zoneId: index + 1`, `zoneId = 1`), décisions d'irrigation recalculées côté client avec 30/70 en dur (seuils par zone ignorés), validation/rejet manuel des recommandations absent des trois couches, absence de base de comparaison Git.
+- Écarts à corriger : robot `RoboAgri-1` dupliqué par l'import de `robo.db` (3 robots, 4 capteurs) alors que le rapport de conciliation annonçait un rapprochement ; 7 recommandations importées dont 5 que le moteur ne produit jamais (dont une liée à une mesure invalide) ; vue `RECOMMANDATION` traduisant `mesure_invalide` en `suffisante` ; champs attendus par le frontend jamais renvoyés ; actions fictives restantes (désactivation locale de parcelle/zone, « Marquer résolu » local) ; alias `robotId` ignoré à la création de capteur ; statut « Connecté » déduit du seul drapeau `actif` ; identifiants administrateur pré-remplis.
+- Arbitrages rendus (« plan recommandé ») : commits de référence ; inclusion de la décision sur recommandation, de la résolution d'incident, de la désactivation de compte et de l'annulation d'intervention ; maintien de la stratégie des vues de compatibilité pour `robo.db` (correction de la vue `RECOMMANDATION`, pas de réécriture) ; fusion du robot 3 dans le robot 1 après sauvegarde ; retrait de la page Assistant et de l'activation locale des parcelles/zones ; entité Étalonnage hors périmètre.
+
+### 3. Étape 0 — Base de comparaison
+- Sauvegarde `backups/kin_agri_tech-avant-phase2-20261112.db` (MD5 `2a298bad77db32b6cdb0199ff181846f`, inchangé en fin de session).
+- Commit `8caa52e` (backend, état hérité) ; `git init` du frontend et commit `8262709`. `.DS_Store` exclus via `.git/info/exclude`.
+
+### 4. Session 1 — Base de données et backend (commit `7e7f47e`)
+- Migrations idempotentes (`migrate_schema`, `PRAGMA table_info` + `ALTER TABLE ADD COLUMN`) : `recommandations.decision/decide_par/decide_le/commentaire`, `incidents.statut/resolution/resolu_par/resolu_le`, `utilisateurs.actif`, `arrosages_manuels.statut/motif_annulation/annule_par/annule_le`. Vues `RECOMMANDATION`, `INCIDENT`, `INTERVENTION` recréées (`DROP VIEW` + `CREATE VIEW`).
+- Endpoints : `PATCH /api/recommandations/{id}` (aucun effet physique, aucune intervention créée), `PATCH /api/incidents/{id}/resolution`, `PATCH /api/utilisateurs/{id}/statut` (admin ; auto-désactivation et dernier admin refusés), `PATCH /api/arrosages-manuels/{id}/annulation` (auteur ou admin). Jeton d'un compte désactivé refusé par l'extracteur ; login refusé avec le 401 neutre.
+- Contrats enrichis sans renommage : `zoneNom`/`parcelleNom` (mesures), `parcelleNom`/`zones[]` (missions), `statut`/`resolution` (incidents), `statut`/`motifAnnulation` (interventions), `actif` (utilisateurs), `connecte` et `statutConnexion` calculés sur une activité de moins de 5 minutes (robots), alias `robotId` et contrôle d'existence du robot (capteurs). Synthèse : interventions annulées exclues.
+- Données : `scripts/migration_phase2_alignement.py` (idempotent, transaction unique) — robot 3 fusionné dans le robot 1 (3 missions, 7 mesures, 2 capteurs, aucune collision), `CAP-001`/`CAP-002` non référencés supprimés, 5 recommandations importées supprimées (restent 2 `arrosage_recommande`). `scripts/import_robo_db_reference.py` corrigé pour ne plus reproduire ces écarts.
+- Tests : 12 nouveaux tests (`tests/phase2_tests.rs`), tests existants inchangés.
+- Contrôle de l'orchestrateur : diff relu fichier par fichier ; `cargo clippy --all-targets -- -D warnings` sans avertissement ; `cargo test` 42/42 ; `integrity_check` et `foreign_key_check` propres ; aucune recommandation sur mesure invalide.
+- Écarts constatés : la session avait reformaté avec `cargo fmt` 13 fichiers hors périmètre (dont les tests existants) ; ces fichiers ont été remis à l'identique avant commit. Conséquence : `cargo fmt --check` échoue sur du code hérité jamais formaté (non-régression) — le compte rendu de la session annonçait à tort un `fmt --check` vert.
+- Réorganisation documentaire : le README, le manifeste et les rapports ont été déplacés dans `Rapport/` (renommages purs, commit séparé `2337e57`).
+
+### 5. Session 2 — Frontend (commit frontend `92bec4c`)
+- Lancée pendant la session 1 avec une consigne d'ordonnancement : points indépendants d'abord, attente du fichier `orchestration/contrats-api-phase2.md` et de l'arrêt du backend avant tout `cargo run`.
+- 15 points traités : identifiants réels sans repli ; décisions et donut issus de `GET /api/recommandations` et des seuils par zone ; file de validation/rejet avec traçabilité ; noms réels affichés ; actions fictives retirées et actions réelles branchées (résolution d'incident, annulation d'intervention, désactivation de compte, suppression de parcelle) ; choix du robot (capteurs, missions) ; `connecte`/`statutConnexion` ; saisie de la localisation et de la culture ; état initial vide et `localStorage` limité au jeton, à l'utilisateur, aux préférences et à la page active ; gestion de la session expirée ; identifiants pré-remplis retirés ; jauge dynamique par zone ; page Assistant retirée ; mentions « ROBO-01 »/« démonstration » retirées. Dates serveur interprétées en UTC (`parseServerDate`).
+- Contrôle de l'orchestrateur : diff relu (aucun `innerHTML`/`eval`, aucun repli d'identifiant, aucune valeur codée en dur résiduelle) ; `node --check` ; parcours des 13 pages dans le navigateur intégré, console vide ; décisions conformes aux seuils et mesure invalide sans recommandation vérifiées à l'écran.
+- Données de test des scénarios (REC-002 validée, INC-001 résolu, INT-002 annulée, compte `gest_s2`, mission MIS-004 planifiée sur RoboAgri-02, capteur `CAP-TEST-S2`) : base restaurée à l'état post-migration (`backups/kin_agri_tech-apres-phase2-backend-20261112.db`, MD5 `16507f62806498a367f9d25d34033150`) sur décision du porteur ; l'état avec données de test est conservé dans `backups/kin_agri_tech-donnees-test-session2-20261112.db`.
+
+### 6. Points ouverts (non bloquants)
+1. `cargo fmt --check` échoue sur le code hérité : prévoir un commit dédié « formatage seul ».
+2. `incidentsSignales` (synthèse) compte aussi les incidents résolus.
+3. `GET /api/rapports/activites-recentes` affiche les interventions annulées.
+4. Le rôle administrateur est lu dans le jeton et non en base (un administrateur rétrogradé garde ses droits jusqu'à l'expiration).
+5. Graphique « Missions réalisées — terminées par mois » : l'endpoint compte toutes les missions.
+6. Dates importées de `robo.db` probablement en heure locale mais interprétées en UTC (décalage d'une heure à l'affichage).
+7. Bouton « Désactiver » affiché sur la ligne de l'administrateur connecté (refus 409 côté serveur).
+8. Entité Étalonnage (`ETALONNAGE`) et prédictions (`PREDICTION`) toujours non portées ; `robo.db` non versionnée (`*.db` ignoré) ; copie miroir `~/Downloads/RoboAgri-KIN` obsolète.
+
+### 7. Validation finale
+`cargo clippy --all-targets -- -D warnings` : 0 avertissement. `cargo test` : 42 passed, 0 failed. `node --check script.js` : OK. Base : `integrity_check` ok, `foreign_key_check` vide. Rapport : [`rapport-orchestration-alignement-final.md`](file:///Users/pacifiquewangi/kin_agri_tech/Rapport/rapport-orchestration-alignement-final.md).
+
+## [2026-11-12T23:41:00+01:00] - Demandes d'évolution (lot 5) : point reporté
+
+### Point reporté à une phase ultérieure
+- **Séparation des interfaces gestionnaire / administrateur** : reportée sur décision de l'utilisateur. Aucune séparation n'est réalisée dans la session 5 ; les deux rôles conservent le gabarit commun actuel (menu filtré par rôle, Utilisateurs et Paramètres réservés à l'administrateur).
+
+### Lot confié à la session 5
+Modification d'une parcelle, modification et suppression d'une zone, ajout de capteurs détaillés, révision du schéma de la prise de mesure (modèle de données et schéma visuel), confirmation de déconnexion, bouton d'affichage du mot de passe, retrait du libellé « Connecté à l'API Axum » du tableau de bord, titre de bienvenue avec le nom de l'utilisateur. Prompt : `orchestration/prompt-session-5-evolutions.md`.
