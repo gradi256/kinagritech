@@ -33,6 +33,12 @@ header p { margin: 4px 0 0; color: var(--muted); }
 .carte b { color: #ffd2b3; }
 .chapitre-badge { position: absolute; left: 12px; top: 12px; background: rgba(0,0,0,.55); color: #fff; padding: 4px 10px; border-radius: 999px;
   font: 600 .85rem var(--body); letter-spacing: .02em; }
+.touche { position: absolute; left: 14px; bottom: 14px; min-width: 2.6em; padding: .25em .55em; border-radius: 10px;
+  background: #f4f1ea; color: #1f2a22; font: 700 clamp(1.1rem, 3.4vw, 2rem) var(--body); text-align: center;
+  border: 2px solid #b9b2a3; box-shadow: 0 5px 0 #8c8576; transition: transform .08s, box-shadow .08s; }
+.touche.appuye { transform: translateY(4px); box-shadow: 0 1px 0 #8c8576; background: #ffd2b3; }
+.touche[hidden] { display: none; }
+.partie { grid-column: 1 / -1; font: 600 1rem var(--display); color: var(--muted); letter-spacing: .03em; margin-top: 4px; }
 .soustitre { min-height: 4.6em; padding: 14px 18px 10px; font-size: clamp(1rem, 2.3vw, 1.3rem); line-height: 1.4; font-weight: 600; }
 .barre { display: flex; align-items: center; gap: 8px; padding: 8px 12px 12px; flex-wrap: wrap; }
 .barre button { font: 700 .9rem var(--body); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer;
@@ -51,12 +57,18 @@ header p { margin: 4px 0 0; color: var(--muted); }
 .chapitres button[aria-current="step"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .note { color: var(--muted); font-size: .92rem; margin: 0; max-width: 70ch; }
 code { background: var(--surface); border: 1px solid var(--line); padding: 0 5px; border-radius: 5px; font-size: .88em; }
-@media (max-width: 520px) { .soustitre { min-height: 6em; } .temps { display: none; } }
+@media (max-width: 520px) { .touche { position: absolute; left: 14px; bottom: 14px; min-width: 2.6em; padding: .25em .55em; border-radius: 10px;
+  background: #f4f1ea; color: #1f2a22; font: 700 clamp(1.1rem, 3.4vw, 2rem) var(--body); text-align: center;
+  border: 2px solid #b9b2a3; box-shadow: 0 5px 0 #8c8576; transition: transform .08s, box-shadow .08s; }
+.touche.appuye { transform: translateY(4px); box-shadow: 0 1px 0 #8c8576; background: #ffd2b3; }
+.touche[hidden] { display: none; }
+.partie { grid-column: 1 / -1; font: 600 1rem var(--display); color: var(--muted); letter-spacing: .03em; margin-top: 4px; }
+.soustitre { min-height: 6em; } .temps { display: none; } }
 </style>
 
 <main>
   <header>
-    <h1>Faire bouger le bras du robot dans Blender</h1>
+    <h1>Faire bouger et conduire le robot dans Blender</h1>
     <p>Un petit film avec les vraies images de ton écran. Il se lance tout seul ; tu peux mettre la voix.</p>
   </header>
 
@@ -66,7 +78,7 @@ code { background: var(--surface); border: 1px solid var(--line); padding: 0 5px
         <rect x="-5000" y="-5000" width="12000" height="12000" fill="#1d1f1e"/>
         <image id="imgA" href="images/0-robot.jpg" x="0" y="0" width="1600" height="900"/>
         <image id="imgB" href="images/0-robot.jpg" x="0" y="0" width="1600" height="900" opacity="0"/>
-        <circle id="ring" fill="none" stroke="#ff3b30" opacity="0"/>
+        <ellipse id="ring" fill="none" stroke="#ff3b30" opacity="0"/>
         <circle id="ripple" fill="none" stroke="#ffffff" opacity="0"/>
         <g id="bulle" opacity="0"><rect id="bulleR" rx="8" fill="#ffffff" stroke="#e8590c"/><text id="bulleT" fill="#1f2a22" font-family="Nunito, sans-serif" font-weight="700"></text></g>
         <g id="curseur" opacity="0"><path d="M0 0 L0 30 L8 23 L13.5 35 L18.5 33 L13 21.5 L23 21.5 Z" fill="#ffffff" stroke="#111" stroke-width="2" stroke-linejoin="round"/></g>
@@ -80,6 +92,7 @@ code { background: var(--surface); border: 1px solid var(--line); padding: 0 5px
         </ol>
       </div>
       <div class="chapitre-badge" id="badge">1 · Le robot</div>
+      <div class="touche" id="touche" hidden></div>
     </div>
     <div class="soustitre" id="soustitre" aria-live="polite"></div>
     <div class="barre">
@@ -93,7 +106,7 @@ code { background: var(--surface); border: 1px solid var(--line); padding: 0 5px
   </section>
 
   <ol class="chapitres" id="chapitres"></ol>
-  <p class="note">Le même contenu existe en PDF à imprimer : <code>robot/blender/guide/guide-manipuler-le-robot.pdf</code>. Touches du lecteur : barre d'espace = pause, flèches = étape précédente ou suivante.</p>
+  <p class="note">Le même contenu existe en PDF à imprimer : <code>robot/blender/guide/guide-manipuler-le-robot.pdf</code> (le bras) et <code>robot/blender/guide/guide-conduire-le-robot.pdf</code> (la conduite). Touches du lecteur : barre d'espace = pause, flèches = étape précédente ou suivante.</p>
 </main>
 
 <script>
@@ -105,13 +118,21 @@ code { background: var(--surface); border: 1px solid var(--line); padding: 0 5px
     base60: { src: "images/2-base-60.jpg", w: 1372, h: 892 },
     penche: { src: "images/3-bras-penche.jpg", w: 1372, h: 892 },
     sonde: { src: "images/5-sonde-plantee.jpg", w: 1600, h: 900 },
+    autoriser: { src: "images/6-autoriser.jpg", w: 1372, h: 892 },
+    onglet: { src: "images/7-onglet-agrikin.jpg", w: 1372, h: 892 },
+    conduite: { src: "images/8-conduite-depart.jpg", w: 1372, h: 892 },
+    avance: { src: "images/9-conduite-avance.jpg", w: 1372, h: 892 },
+    obstacle: { src: "images/10-obstacle.jpg", w: 1372, h: 892 },
+    mesure: { src: "images/11-mesure.jpg", w: 1372, h: 892 },
   };
   const PLEIN = [0, 30, 1372, 862];
   const RENDU = [0, 0, 1600, 900];
   const ASPECT = 1372 / 862;
 
   const CHAP = ["Le robot", "Les couleurs", "Regarder autour", "Le pupitre", "La boîte à curseurs",
-    "Allumer la télécommande", "Tourner le bras", "Plier le bras", "Le film du robot", "Les règles d'or"];
+    "Allumer la télécommande", "Tourner le bras", "Plier le bras", "Le film du robot",
+    "Autoriser la conduite", "L'onglet AgriKin", "Conduire avec les flèches", "Les obstacles", "Prendre une mesure", "Arrêter", "Les règles d'or"];
+  const PARTIES = { 0: "Partie 1 · Le bras", 9: "Partie 2 · Conduire le robot", 15: "Pour finir" };
 
   // Chaque moment du film : image, cadrage (caméra), pointeur, clic, cercle rouge, texte tapé, changement d'image.
   const B = [
@@ -123,7 +144,7 @@ code { background: var(--surface); border: 1px solid var(--line); padding: 0 5px
     { c: 2, img: "depart", cam: [860, 70, 300, 210], cur: [1080, 205], ring: [1080, 205, 16], dur: 5000, txt: "La loupe sert à s'approcher ou à s'éloigner." },
     { c: 2, img: "depart", cam: [860, 70, 300, 210], cur: [1080, 234], ring: [1080, 234, 16], dur: 5000, txt: "La main sert à faire glisser l'image." },
     { c: 3, img: "depart", cam: [20, 90, 440, 110], ring: [224, 135, 42], dur: 7000, txt: "En haut à gauche, il doit être écrit Pupitre_Bras. Le pupitre, c'est la télécommande du bras." },
-    { c: 3, img: "depart", cam: [1130, 245, 242, 80], ring: [1229, 272, 34], dur: 7500, txt: "Le même nom est écrit en haut du panneau de droite. Si tu vois un autre nom : menu Fichier, puis Rétablir." },
+    { c: 3, img: "depart", cam: [1130, 245, 242, 80], ring: [1229, 272, 34], dur: 7500, txt: "Le même nom est écrit en haut du panneau de droite. Si tu vois un autre nom : menu Fichier, puis Recharger." },
     { c: 4, img: "depart", cam: [1110, 440, 262, 330], cur: [1144, 474], clic: true, ring: [1144, 474, 16], dur: 5500, txt: "Dans la colonne d'icônes, clique sur le petit carré orange." },
     { c: 4, img: "depart", cam: [1110, 440, 262, 330], cur: [1245, 538], clic: true, ring: [1245, 538, 26], dur: 5500, txt: "Puis clique sur « Propriétés personnalisées » pour ouvrir la boîte." },
     { c: 4, img: "depart", cam: [1110, 440, 262, 330], ring: [1283, 646, 56], dur: 8500, txt: "Voilà les cinq curseurs : Base, Coude, Épaule, Poignet et Sonde. Les cases jaunes, on n'y touche pas : elles gardent le film du robot." },
@@ -136,7 +157,18 @@ code { background: var(--surface); border: 1px solid var(--line); padding: 0 5px
     { c: 8, img: "depart", cam: PLEIN, cur: [1256, 717], clic: true, ring: [1256, 717, 18], dur: 5500, txt: "Pour voir le film du robot, décoche la case." },
     { c: 8, img: "depart", cam: PLEIN, cur: [558, 824], clic: true, ring: [558, 824, 20], dur: 6500, txt: "Puis pose la souris sur la grande image et appuie sur la barre d'espace, ou clique sur le bouton Lecture." },
     { c: 8, img: "sonde", cam: RENDU, dur: 8500, txt: "Le robot descend son bras et plante sa sonde dans le sable pour mesurer l'humidité. Barre d'espace encore une fois pour arrêter." },
-    { c: 9, carte: true, dur: 11000, txt: "Si tu te trompes, appuie sur Commande et Z. Garde la souris sur la grande image quand tu appuies sur une touche. Et quand tu quittes Blender, choisis « Ne pas enregistrer »." },
+    { c: 9, img: "autoriser", cam: PLEIN, dur: 7000, txt: "Maintenant, on conduit le robot ! Pour ça, Blender doit lancer notre petit programme. À l'ouverture du fichier, il pose une question." },
+    { c: 9, img: "autoriser", cam: [390, 395, 595, 130], cur: [710, 496], clic: true, ring: [710, 496, 90, 22], dur: 7000, txt: "Clique sur « Autoriser l'exécution ». C'est notre programme : il ne touche qu'au robot." },
+    { c: 10, img: "onglet", cam: [860, 95, 270, 250], cur: [1113, 333], clic: true, ring: [1113, 333, 14, 32], dur: 6500, txt: "Dans le panneau de droite, clique sur l'onglet AgriKin, tout en bas des onglets." },
+    { c: 10, img: "onglet", cam: [860, 95, 270, 250], cur: [985, 153], clic: true, ring: [985, 153, 110, 20], dur: 7000, txt: "Puis clique sur le gros bouton « Conduire au clavier ». La liste des touches est juste en dessous." },
+    { c: 11, img: "conduite", cam: PLEIN, ring: [565, 92, 240, 16], touche: "V", dur: 8000, txt: "En haut, Blender écrit les touches : tu conduis ! Appuie sur V pour te mettre derrière le robot, comme dans un jeu de voiture." },
+    { c: 11, img: "conduite", cam: PLEIN, touche: "↑", swap: "avance", dur: 8000, txt: "Appuie sur la flèche du haut et garde-la appuyée : le robot roule dans l'allée, et ses roues tournent." },
+    { c: 11, img: "avance", cam: PLEIN, touche: "← →", dur: 6500, txt: "Les flèches gauche et droite font tourner le robot sur place. La flèche du bas le fait reculer." },
+    { c: 12, img: "obstacle", cam: PLEIN, ring: [565, 92, 160, 16], touche: "↑", dur: 8000, txt: "Si le robot touche un rocher, l'arbre, la citerne, la souche ou la clôture, il s'arrête, et Blender écrit « Obstacle ! »." },
+    { c: 12, img: "obstacle", cam: PLEIN, touche: "↓", dur: 7000, txt: "Recule avec la flèche du bas, ou tourne, puis repars. Les plantes ne bloquent pas : passe dans l'allée sans les écraser !" },
+    { c: 13, img: "mesure", cam: [330, 200, 620, 400], ring: [560, 380, 110], touche: "M", dur: 8500, txt: "Arrête-toi au-dessus de la terre et appuie sur M : le bras plante la sonde dans le sol pour mesurer, puis il remonte." },
+    { c: 14, img: "onglet", cam: [860, 95, 270, 250], cur: [985, 310], clic: true, ring: [985, 310, 110, 18], touche: "Échap", dur: 8500, txt: "Pour arrêter de conduire, appuie sur Échap. Le bouton « Remettre le robot au départ » ramène le robot au milieu de l'allée." },
+    { c: 15, carte: true, dur: 11000, txt: "Si tu te trompes, appuie sur Commande et Z. Garde la souris sur la grande image quand tu appuies sur une touche. Et quand tu quittes Blender, choisis « Ne pas enregistrer »." },
   ];
 
   const fit = ([x, y, w, h]) => {
@@ -171,6 +203,7 @@ code { background: var(--surface); border: 1px solid var(--line); padding: 0 5px
   // Chapitres
   const listeChap = $("chapitres");
   CHAP.forEach((nom, i) => {
+    if (PARTIES[i]) { const h = document.createElement("li"); h.className = "partie"; h.textContent = PARTIES[i]; listeChap.appendChild(h); }
     const li = document.createElement("li");
     const bt = document.createElement("button");
     bt.type = "button"; bt.innerHTML = `<span class="n">${i + 1}</span><span>${nom}</span>`;
@@ -212,7 +245,7 @@ code { background: var(--surface); border: 1px solid var(--line); padding: 0 5px
 
   function dessiner() {
     const b = B[i];
-    if (b.carte) return;
+    if (b.carte) { $("touche").hidden = true; return; }
     // Caméra
     const u = reduit ? 1 : ease(t / 1300);
     const cam = b.camDepuis.map((v, k) => lerp(v, b.camF[k], u));
@@ -225,6 +258,14 @@ code { background: var(--surface); border: 1px solid var(--line); padding: 0 5px
       imgB.setAttribute("opacity", us.toFixed(3));
       if (us >= 1 && imgAff !== b.swap) { setImg(imgA, b.swap); imgAff = b.swap; imgB.setAttribute("opacity", "0"); }
     }
+    // Touche du clavier
+    const tc = $("touche");
+    if (b.touche) {
+      tc.hidden = false;
+      if (tc.textContent !== b.touche) tc.textContent = b.touche;
+      const appui = t > 1200 && (b.touche === "↑" || b.touche === "↓" ? t < b.dur - 800 : Math.floor((t - 1200) / 700) % 2 === 0 && t < 4000);
+      tc.classList.toggle("appuye", appui);
+    } else tc.hidden = true;
     // Pointeur
     if (b.cur) {
       let p = b.curDepuis ? [lerp(b.curDepuis[0], b.cur[0], ease((t - 500) / 1000)), lerp(b.curDepuis[1], b.cur[1], ease((t - 500) / 1000))] : b.cur;
@@ -267,8 +308,9 @@ code { background: var(--surface); border: 1px solid var(--line); padding: 0 5px
       const t0 = b.cur ? 1700 : 900;
       const v = reduit ? 1 : ease((t - t0) / 600);
       const [x, y, r] = b.ring;
-      ring.setAttribute("cx", x); ring.setAttribute("cy", y); ring.setAttribute("r", r);
-      const circ = 2 * Math.PI * r;
+      const ry = b.ring[3] || r;
+      ring.setAttribute("cx", x); ring.setAttribute("cy", y); ring.setAttribute("rx", r); ring.setAttribute("ry", ry);
+      const circ = Math.PI * (3 * (r + ry) - Math.sqrt((3 * r + ry) * (r + 3 * ry)));
       ring.setAttribute("stroke-dasharray", circ);
       ring.setAttribute("stroke-dashoffset", (circ * (1 - v)).toFixed(1));
       ring.setAttribute("stroke-width", Math.max(3 * k, 5 * k * 1.2));

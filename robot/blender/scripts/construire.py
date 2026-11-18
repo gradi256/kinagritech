@@ -238,6 +238,9 @@ def main():
     import pupitre
     pup = pupitre.installer(sc, vides, transport)
     pupitre.vue_ouverture(sc, pup)
+    journal("conduite au clavier (texte agrikin_conduite.py enregistré dans le .blend)")
+    import conduite
+    conduite.installer()
 
     # ----------------------------------------------------------------------------- enregistrement
     chemin_blend = os.path.join(RACINE, "agrikin_robot.blend")

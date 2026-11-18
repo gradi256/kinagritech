@@ -52,6 +52,38 @@ l'animation ; ne les modifiez pas.
 Les curseurs fonctionnent sans autoriser les scripts : ce sont des pilotes à expression simple, que Blender
 évalue lui-même.
 
+### Conduire le robot au clavier
+Comme dans la maquette web, le robot se conduit avec les flèches.
+1. À l'ouverture, Blender demande l'autorisation d'exécuter le texte `agrikin_conduite.py` : cliquez
+   **Autoriser l'exécution** (sinon **Fichier → Recharger → Revenir**, et la question revient).
+2. Panneau latéral (touche **N**) → onglet **AgriKin** → bouton **Conduire au clavier**.
+3. Touches :
+
+   | Touche | Effet |
+   | :-- | :-- |
+   | ↑ / ↓ (ou Z / S) | avancer / reculer à 25 cm/s |
+   | ← / → (ou Q / D) | tourner sur place à 75°/s |
+   | M | prise de mesure : rejoue l'animation 0–120 du bras, le robot ne roule pas pendant la mesure |
+   | F | la vue suit le robot |
+   | V | vue derrière le robot (vue de conduite) |
+   | Échap | arrêter la conduite |
+
+4. Le bouton **Remettre le robot au départ** replace le robot en (0, 0), cap 0, roues et terre remuée à zéro.
+
+Le robot suit le relief du sable et des planches (hauteur et inclinaison calculées sous les 4 roues), les roues
+tournent avec le différentiel des virages, et la terre remuée par la sonde suit le robot. Les obstacles sont des
+disques calculés à l'ouverture sur la partie basse (≤ 35 cm) des rochers, de l'arbre, de la citerne, de la
+souche et des panneaux, plus le rectangle de la clôture ; le robot (disque de 16 cm) glisse le long d'un obstacle
+et le message « Obstacle ! » s'affiche dans l'en-tête de la vue. Les plantes ne bloquent pas. Testé dans Blender
+5.3 : arrêt à x = 1,225 m devant le rocher de l'allée, blocage par un rocher en conduisant au clavier, montée sur une
+planche, mesure complète (le blocage par la clôture n'a pas été essayé en conduisant).
+Limites : la caméra « vue derrière » peut traverser la citerne ou la clôture ; la position du robot fait partie
+du fichier si vous l'enregistrez.
+
+Code : `scripts/conduite_blender.py` (opérateur modal, panneau, calcul d'un pas testable sans interface),
+installé dans le `.blend` par `scripts/conduite.py`. Guides : `guide/guide-conduire-le-robot.pdf` et la partie 2
+du tutoriel vidéo `guide/video-tutoriel.html`.
+
 ### Repères utiles
 | Action | Geste ou touche (trackpad de Mac) |
 | :-- | :-- |
@@ -63,7 +95,7 @@ Les curseurs fonctionnent sans autoriser les scripts : ce sont des pilotes à ex
 | Masquer le terrain ou le matériel simulé | œil de la collection `Terrain` ou `Simule` dans l'Outliner |
 | Déplacer le robot | sélectionner `Robot`, puis **G** (déplacer) ou **R Z** (tourner) ; Échap annule |
 | Rendu réaliste depuis la caméra active (trois quarts) | **fn + F12** (quelques minutes) |
-| Annuler | Cmd + Z ; **File → Revert** recharge le fichier enregistré |
+| Annuler | Cmd + Z ; **Fichier → Recharger** recharge le fichier enregistré |
 
 Le fichier est régénéré à chaque exécution du script : toute modification faite à la main dans Blender est
 perdue à la régénération suivante, sauf si vous l'enregistrez sous un autre nom.
@@ -84,6 +116,8 @@ scripts/
   exports.py          export STL et contrôles (manifold, volume, dimensions, parois, surplombs, masse)
   rendu.py            réglages Cycles, ciel, soleil, caméras, mode fantôme, scène de la vue éclatée
   pupitre.py          pupitre de commande : 5 curseurs, animation recopiée, pilotes des servos, vue d'ouverture
+  conduite_blender.py conduite au clavier (flèches, obstacles, relief, mesure), texte enregistré dans le .blend
+  conduite.py         installe conduite_blender.py dans le .blend (texte agrikin_conduite.py, « Enregistrer » coché)
   construire.py       point d'entrée : construit, exporte, contrôle, anime, enregistre, rend
 ```
 
