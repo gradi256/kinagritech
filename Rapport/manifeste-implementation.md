@@ -624,3 +624,77 @@ Session d'orchestration : audit en lecture seule des trois couches (base SQLite,
 
 ### Lot confié à la session 5
 Modification d'une parcelle, modification et suppression d'une zone, ajout de capteurs détaillés, révision du schéma de la prise de mesure (modèle de données et schéma visuel), confirmation de déconnexion, bouton d'affichage du mot de passe, retrait du libellé « Connecté à l'API Axum » du tableau de bord, titre de bienvenue avec le nom de l'utilisateur. Prompt : `orchestration/prompt-session-5-evolutions.md`.
+
+## [2026-11-20T19:08:00+01:00] - Récapitulatif des phases 3 à 6, conduite au clavier et passation à un second orchestrateur
+
+### 1. Contexte
+Entrée de rattrapage tenue par l'orchestrateur : les phases 3 à 6 ont été commitées (messages de commit détaillés) mais
+n'avaient pas encore d'entrée dans ce manifeste. Elle précède la passation du rôle d'orchestrateur à un membre de
+l'équipe qui travaille sur un autre poste avec le même compte Claude (les sessions Claude Code sont stockées sur le
+poste local et ne se partagent pas). Prompt de passation : `orchestration/prompt-orchestrateur-relais.md`.
+
+### 2. Phase 3 — Points ouverts et demandes de compte (commits `5c4b94c` backend, `1dc3dd3` frontend)
+- Synthèse : `incidentsOuverts` ; activités récentes sans interventions annulées ; missions mensuelles avec le nombre
+  de missions terminées.
+- Rôle et état actif relus en base à chaque requête (un administrateur rétrogradé perd ses droits immédiatement).
+- Demandes de compte (SQ01) : dépôt public, approbation ou rejet par un administrateur, compte créé seulement à
+  l'approbation et toujours en `gestionnaire` ; plafond de 50 demandes en attente (429).
+- Dates importées de `robo.db` converties de l'heure de Kinshasa en UTC (`scripts/correction_fuseau_import_robo.py`,
+  idempotent ; sauvegarde `backups/kin_agri_tech-apres-phase3-fuseau-20261112.db`).
+- Frontend : accueil public avec connexion et demande de compte, application masquée sans session, panneau des
+  demandes pour l'administrateur, pas de bouton Désactiver sur son propre compte. Tests : 53/53.
+
+### 3. Intégration du frontend et service par Axum (commits `d143265`, `bca73a4`)
+- Frontend importé dans `frontend/` par `git subtree` (historique conservé) ; il n'y a plus de dépôt frontend séparé.
+- Axum sert le frontend à la racine (`ServeDir` en repli, variable `FRONTEND_DIR`, défaut `frontend`) ; l'API est
+  sous `/api` sur la même origine ; `API_BASE_URL = "/api"`.
+
+### 4. Phase 4 — Frontend modulaire (commit `96eedf0`)
+- Une page HTML par fonctionnalité dans `frontend/pages/`, modules ES natifs (`js/noyau/`, `js/services/`,
+  `js/pages/`), garde `exigerSession({ roles })`, gabarit commun injecté ; `script.js` et `style.css` supprimés.
+- Correspondance ancien → nouveau : `orchestration/cartographie-frontend.md`. Rendu identique (captures comparées),
+  54 scénarios navigateur, 53/53 tests.
+
+### 5. Phase 5 — Référentiel, capteurs détaillés, prise de mesure, ergonomie (commit `d941be4`)
+- `PUT /api/parcelles/{id}` et `PUT /api/zones/{id}` (administrateur) ; `DELETE /api/zones/{id}` : 409 dès qu'un
+  historique existe, seule une zone vierge est supprimée.
+- Capteurs détaillés (13 colonnes, migration idempotente), `POST` administrateur, `GET`/`PUT /api/capteurs/{id}` ;
+  `mesures.capteur_ref` → `capteurs(id)` résolu depuis le code reçu ; contrat ESP32 inchangé.
+- Schéma « Comment une mesure est prise » (`orchestration/schema-prise-de-mesure.md` + page) ; confirmation de
+  déconnexion, œil sur les mots de passe, « Bonjour, <nom> », libellé « Connecté à l'API Axum » retiré.
+- Point reporté (entrée du 12-11) : séparation des interfaces administrateur / gestionnaire. Tests : 61/61.
+
+### 6. Phase 6 — Modélisation 3D du robot (commit `78c4d14`)
+- Étude de faisabilité adaptée au plan de l'orchestrateur : `orchestration/plan-robot-etude-faisabilite-adaptee.md`
+  (inventaire acheté/simulé, prototype de banc, contraintes électroniques, sessions 6 à 11).
+- **Décision du 2026-11-18 (définitive)** : la base reste SQLite et le serveur reste en Rust (Axum) ; pas de MySQL,
+  PostgreSQL ni PHP.
+- Maquette web 3D validée par l'équipe : `robot/maquette-web/maquette-robot-agrikin.html` (three.js r128, bras à 5
+  servos, mesure simulée, terrain sableux, zones A/B/C, obstacles et collisions).
+- Modèle Blender 5.3 reconstruit par scripts (`robot/blender/`, prompt `orchestration/prompt-session-6-modelisation-blender.md`) :
+  pièces achetées et simulées, bras et boîtier imprimables (9 STL fermés), terrain, poses et animation de mesure,
+  rendus Cycles, contrôles dans `controles.json` et le README. Décision 4 (servos) : un MG996R suffit à l'épaule et
+  au coude (marge ×5 à l'épaule) ; l'effort d'enfoncement admissible est d'environ 6 N, à comparer à une mesure
+  réelle.
+- Pupitre du bras `Pupitre_Bras` : 5 curseurs pilotant les servos par des pilotes à expression simple.
+- Guide illustré `robot/blender/guide/guide-manipuler-le-robot.pdf` et tutoriel vidéo web (`video-tutoriel.html`,
+  publié en artefact privé du compte).
+
+### 7. Conduite du robot au clavier dans Blender (commit `bf23b4f`)
+- Texte enregistré `agrikin_conduite.py` dans le `.blend` (source `robot/blender/scripts/conduite_blender.py`,
+  installé par `conduite.py`, appelé par `construire.py`) ; onglet « AgriKin » : flèches ou ZQSD, M mesure, F/V vue,
+  Échap ; relief suivi, roues en différentiel, obstacles bloquants avec message.
+- Testé sans interface (arrêt à x = 1,225 m devant le rocher de l'allée) et dans Blender (blocage par un rocher,
+  mesure). Non essayé : blocage par la clôture en conduisant.
+- Guide `robot/blender/guide/guide-conduire-le-robot.pdf` et partie 2 de la vidéo. Correction : le menu de
+  Blender 5 est « Fichier → Recharger ».
+
+### 8. Points ouverts au 2026-11-20
+1. La suppression d'une parcelle efface en cascade l'historique de ses zones, et le bouton de suppression est
+   visible pour le gestionnaire.
+2. `src/routes/rapports.rs` contient encore des données de repli fictives.
+3. Effort d'enfoncement du capteur (limite d'environ 6 N) à mesurer sur la parcelle.
+4. 15 cotes « À MESURER » dans `robot/blender/README.md`.
+5. Le dépôt n'a pas de dépôt distant ; les bases (`*.db`) et `backups/` ne sont pas versionnées.
+6. `boitier_03_poussoir.stl` change d'ordre de triangles d'une génération à l'autre (mêmes triangles).
+7. Décisions d'équipe 1 à 3 du plan robot (langage du firmware, driver moteur, commande web) toujours en attente.

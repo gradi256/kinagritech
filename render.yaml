@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: kin-agri-tech
+    runtime: docker
+    plan: starter            # le disque persistant exige une offre payante
+    healthCheckPath: /
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:///data/kin_agri_tech.db?mode=rwc
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ROBOT_SECRET_KEY
+        generateValue: true
+      - key: ADMIN_INITIAL_PASSWORD
+        sync: false          # à saisir dans le tableau de bord Render

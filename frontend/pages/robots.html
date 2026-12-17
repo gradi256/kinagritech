@@ -19,7 +19,48 @@
         <section class="page active" id="page-robot">
           <div class="page-heading"><div><p class="section-kicker">ÉQUIPEMENT</p><h1>Robots</h1><p class="page-description">Fiche technique, état opérationnel et informations de communication de chaque robot enregistré.</p></div><span class="plain-tag" id="robotCountTag">Chargement…</span></div>
           <div id="robotsList"></div>
-          <article class="panel"><p class="section-kicker">SÉCURITÉ</p><h2>Commandes et précautions</h2><p class="panel-description">Les commandes réelles seront activées uniquement après définition et sécurisation de l'API robot.</p><p class="information-note">Aucune commande de déplacement ou d'irrigation n'est envoyée depuis cette interface. L'irrigation ne doit jamais être déclenchée automatiquement par l'IA.</p></article>
+          <article class="panel" id="pilotage">
+            <p class="section-kicker">PILOTAGE</p><h2>Commande du robot</h2>
+            <p class="panel-description">Les ordres partent directement du navigateur vers l'ESP32 : l'ordinateur ou le téléphone doit être sur le même WiFi que le robot (ou sur son réseau RoboAgri-Kin).</p>
+            <div class="pilot-link">
+              <label for="pilotIp">Adresse IP de l'ESP32</label>
+              <input id="pilotIp" type="text" inputmode="decimal" placeholder="192.168.1.60  ou  192.168.4.1" autocomplete="off">
+              <button class="button button-primary" type="button" id="pilotConnect">Connecter</button>
+              <span class="plain-tag" id="pilotState">Non connecté</span>
+            </div>
+            <div class="pilot-grid">
+              <div>
+                <h3>Déplacement</h3>
+                <div class="pilot-pad">
+                  <span></span><button type="button" data-d="avancer" aria-label="Avancer">▲</button><span></span>
+                  <button type="button" data-d="gauche" aria-label="Gauche">◀</button>
+                  <button type="button" id="pilotStop" data-d="stop" class="pilot-stop">STOP</button>
+                  <button type="button" data-d="droite" aria-label="Droite">▶</button>
+                  <span></span><button type="button" data-d="reculer" aria-label="Reculer">▼</button><span></span>
+                </div>
+                <p class="information-note">Maintenir une flèche (ou les touches ←↑→↓). Relâcher ou Espace pour arrêter.</p>
+                <label class="pilot-range">Vitesse : <b id="pilotSpeedV">180</b> / 255<input id="pilotSpeed" type="range" min="80" max="255" value="180"></label>
+                <label class="pilot-range">Équilibre gauche/droite : <b id="pilotBalV">0</b><input id="pilotBal" type="range" min="-60" max="60" value="0"></label>
+              </div>
+              <div>
+                <h3>Bras robotique</h3>
+                <div class="pilot-servo"><button type="button" data-s="1" data-sens="-1">−</button><div><small>Servo 1</small><strong><span id="pilotA1">90</span>°</strong></div><button type="button" data-s="1" data-sens="1">+</button></div>
+                <div class="pilot-servo"><button type="button" data-s="2" data-sens="-1">−</button><div><small>Servo 2</small><strong><span id="pilotA2">90</span>°</strong></div><button type="button" data-s="2" data-sens="1">+</button></div>
+                <div class="pilot-servo"><button type="button" data-s="3" data-sens="-1">−</button><div><small>Servo 3</small><strong><span id="pilotA3">90</span>°</strong></div><button type="button" data-s="3" data-sens="1">+</button></div>
+                <label class="pilot-range">Vitesse du bras : <b id="pilotArmV">90</b> °/s<input id="pilotArm" type="range" min="20" max="200" value="90"></label>
+                <button class="button button-secondary" type="button" id="pilotCenter">Centrer le bras</button>
+              </div>
+              <div>
+                <h3>Sol</h3>
+                <div class="pilot-soil"><strong id="pilotHum">--</strong><span>%</span></div>
+                <p id="pilotSoilState" class="information-note">En attente de connexion.</p>
+                <p class="information-note">Valeur brute : <b id="pilotRaw">—</b></p>
+                <button class="button button-primary" type="button" id="pilotSend">Envoyer la mesure à l'application</button>
+                <p class="information-note" id="pilotSendState">Plantez la sonde dans la zone, puis envoyez. La mesure est rattachée à l'étape courante de la mission.</p>
+              </div>
+            </div>
+          </article>
+          <article class="panel"><p class="section-kicker">SÉCURITÉ</p><h2>Précautions</h2><p class="information-note">Le robot s'arrête de lui-même si plus aucun ordre n'arrive pendant 0,7 s. Faites les premiers essais roues soulevées. L'irrigation n'est jamais déclenchée automatiquement.</p></article>
         </section>
     </div>
   </main>

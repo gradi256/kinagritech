@@ -1,0 +1,8 @@
+target
+.git
+*.db
+backups
+Rapport
+robot
+orchestration
+__MACOSX

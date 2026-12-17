@@ -596,9 +596,11 @@ async fn seed_admin_if_empty(pool: &DbPool) -> Result<(), AppError> {
 
     if count.0 == 0 {
         let default_admin_id = "admin";
-        let default_admin_pass = "AdminPassword123!";
+        // En production, définir ADMIN_INITIAL_PASSWORD pour ne pas exposer le mot de passe par défaut.
+        let default_admin_pass = std::env::var("ADMIN_INITIAL_PASSWORD")
+            .unwrap_or_else(|_| "AdminPassword123!".to_string());
         let default_admin_nom = "Administrateur Système";
-        let hashed = hash_password(default_admin_pass)?;
+        let hashed = hash_password(&default_admin_pass)?;
 
         sqlx::query(
             r#"
