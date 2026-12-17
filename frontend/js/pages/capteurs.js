@@ -1,16 +1,17 @@
 // Page Capteurs : inventaire serveur, état de communication, fiche détaillée (tous les rôles),
 // enregistrement et modification d'un capteur détaillé (administrateur).
-import { ROLES, TOUS_LES_ROLES, exigerSession, roleCourant } from "../noyau/session.js?v=20261113-1";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
-import { safe } from "../noyau/api.js?v=20261113-1";
-import { $, actionButton, activerRecherche, cell, el, emptyRow, formatIndex, notify, remplirSelect } from "../noyau/dom.js?v=20261113-1";
-import { annulationSecurisee, openInformation } from "../noyau/dialogues.js?v=20261113-1";
-import { formatDate, formatDateTime } from "../noyau/dates.js?v=20261113-1";
-import { createSensor, getSensor, listRobots, listSensors, robotName, libelleRobot, updateSensor } from "../services/missions.js?v=20261113-1";
-import { listZones, zoneLabel } from "../services/agriculture.js?v=20261113-1";
+import { ROLES, TOUS_LES_ROLES, exigerSession, roleCourant } from "../noyau/session.js?v=20261217-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261217-1";
+import { actualiserAuto } from "../noyau/actualisation.js?v=20261217-1";
+import { safe } from "../noyau/api.js?v=20261217-1";
+import { $, actionButton, activerRecherche, cell, el, emptyRow, formatIndex, notify, remplirSelect } from "../noyau/dom.js?v=20261217-1";
+import { annulationSecurisee, openInformation } from "../noyau/dialogues.js?v=20261217-1";
+import { formatDate, formatDateTime } from "../noyau/dates.js?v=20261217-1";
+import { createSensor, getSensor, listRobots, listSensors, robotName, libelleRobot, updateSensor } from "../services/missions.js?v=20261217-1";
+import { listZones, zoneLabel } from "../services/agriculture.js?v=20261217-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
-const ROLES_PAGE = TOUS_LES_ROLES;
+const ROLES_PAGE = [ROLES.ADMIN];
 const session = exigerSession({ roles: ROLES_PAGE });
 
 const state = { sensors: [], robots: [], zones: [], capteurEdite: null };
@@ -185,4 +186,5 @@ if (session) {
   renderSensors();
   brancherEcouteurs();
   charger().catch(error => notify(`Synchronisation partielle : ${error.message}`));
+  actualiserAuto(charger);
 }

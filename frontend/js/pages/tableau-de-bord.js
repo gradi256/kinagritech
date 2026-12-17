@@ -1,11 +1,12 @@
 // Page Tableau de bord : bandeau robot, indicateurs de synthèse, courbe d'humidité, activité récente.
-import { TOUS_LES_ROLES, exigerSession } from "../noyau/session.js?v=20261113-1";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
-import { safe } from "../noyau/api.js?v=20261113-1";
-import { $, notify } from "../noyau/dom.js?v=20261113-1";
-import { formatDateTime, parseServerDate } from "../noyau/dates.js?v=20261113-1";
-import { listRobots } from "../services/missions.js?v=20261113-1";
-import { getDashboard, getHumidityHistory, getRecentActivities } from "../services/supervision.js?v=20261113-1";
+import { TOUS_LES_ROLES, exigerSession } from "../noyau/session.js?v=20261217-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261217-1";
+import { actualiserAuto } from "../noyau/actualisation.js?v=20261217-1";
+import { safe } from "../noyau/api.js?v=20261217-1";
+import { $, notify } from "../noyau/dom.js?v=20261217-1";
+import { formatDateTime, parseServerDate } from "../noyau/dates.js?v=20261217-1";
+import { listRobots } from "../services/missions.js?v=20261217-1";
+import { getDashboard, getHumidityHistory, getRecentActivities } from "../services/supervision.js?v=20261217-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
 const session = exigerSession({ roles: TOUS_LES_ROLES });
@@ -147,4 +148,5 @@ if (session) {
   construireGabarit(session);
   afficherBienvenue();
   charger().catch(error => notify(`Synchronisation partielle : ${error.message}`));
+  actualiserAuto(charger);
 }

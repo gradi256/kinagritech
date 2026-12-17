@@ -1,15 +1,16 @@
 // Page Irrigation et interventions : historique, enregistrement (SQ13) et annulation motivée.
-import { ROLES, TOUS_LES_ROLES, currentUserIdFromToken, exigerSession, roleCourant } from "../noyau/session.js?v=20261113-1";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
-import { safe } from "../noyau/api.js?v=20261113-1";
-import { $, actionButton, activerRecherche, emptyRow, notify, remplirSelect } from "../noyau/dom.js?v=20261113-1";
-import { annulationSecurisee, askText, openInformation } from "../noyau/dialogues.js?v=20261113-1";
-import { listZones, zoneLabel } from "../services/agriculture.js?v=20261113-1";
-import { cancelIntervention, createIntervention, listInterventions } from "../services/irrigation.js?v=20261113-1";
-import { ligneIntervention } from "./tableaux-communs.js?v=20261113-1";
+import { ROLES, TOUS_LES_ROLES, currentUserIdFromToken, exigerSession, roleCourant } from "../noyau/session.js?v=20261217-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261217-1";
+import { actualiserAuto } from "../noyau/actualisation.js?v=20261217-1";
+import { safe } from "../noyau/api.js?v=20261217-1";
+import { $, actionButton, activerRecherche, emptyRow, notify, remplirSelect } from "../noyau/dom.js?v=20261217-1";
+import { annulationSecurisee, askText, openInformation } from "../noyau/dialogues.js?v=20261217-1";
+import { listZones, zoneLabel } from "../services/agriculture.js?v=20261217-1";
+import { cancelIntervention, createIntervention, listInterventions } from "../services/irrigation.js?v=20261217-1";
+import { ligneIntervention } from "./tableaux-communs.js?v=20261217-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
-const ROLES_PAGE = TOUS_LES_ROLES;
+const ROLES_PAGE = [ROLES.GESTIONNAIRE];
 const session = exigerSession({ roles: ROLES_PAGE });
 
 const state = { interventions: [], zones: [] };
@@ -93,4 +94,5 @@ if (session) {
   renderInterventions(); refreshInterventionZones();
   brancherEcouteurs();
   charger().catch(error => notify(`Synchronisation partielle : ${error.message}`));
+  actualiserAuto(charger);
 }

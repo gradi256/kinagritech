@@ -1,6 +1,6 @@
 // Modales génériques : information, saisie de texte (commentaire, motif, résolution), confirmation,
 // et annulation sécurisée des modales de formulaire propres à chaque page.
-import { $, $$, el } from "./dom.js?v=20261113-1";
+import { $, $$, el } from "./dom.js?v=20261217-1";
 
 const entete = (kicker, titre, idTitre, attributFermer) => el("div", { className: "modal-heading" },
   el("div", {}, el("p", { className: "section-kicker" }, kicker), el("h2", { id: idTitre }, titre)),

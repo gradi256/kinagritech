@@ -1,6 +1,6 @@
 // Pilotage direct du robot (ESP32) depuis le navigateur : déplacement, bras, humidité du sol.
 // Les ordres sont de simples requêtes GET vers http://<ip-esp32>/cmd, /bras, /reglage, /etat, /envoyer.
-import { $, notify } from "../noyau/dom.js?v=20261113-1";
+import { $, notify } from "../noyau/dom.js?v=20261217-1";
 
 const CLE_IP = "agrikin.esp32.ip";
 const PERIODE_ORDRE_MS = 200;   // l'ESP32 s'arrête seul au-delà de 700 ms sans ordre

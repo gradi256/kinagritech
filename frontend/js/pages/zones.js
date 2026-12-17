@@ -1,14 +1,14 @@
 // Page Zones agricoles : zones rattachées aux parcelles, ajout d'une zone, modification et suppression
 // d'une zone vierge (administrateur).
-import { ROLES, TOUS_LES_ROLES, exigerSession, roleCourant } from "../noyau/session.js?v=20261113-1";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
-import { safe } from "../noyau/api.js?v=20261113-1";
-import { $, actionButton, activerRecherche, cell, emptyRow, notify, remplirSelect } from "../noyau/dom.js?v=20261113-1";
-import { annulationSecurisee, confirmerAction, openInformation } from "../noyau/dialogues.js?v=20261113-1";
-import { createZone, deleteZone, listCultures, listParcels, listZones, updateZone, zonesOfParcel } from "../services/agriculture.js?v=20261113-1";
+import { ROLES, TOUS_LES_ROLES, exigerSession, roleCourant } from "../noyau/session.js?v=20261217-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261217-1";
+import { safe } from "../noyau/api.js?v=20261217-1";
+import { $, actionButton, activerRecherche, cell, emptyRow, notify, remplirSelect } from "../noyau/dom.js?v=20261217-1";
+import { annulationSecurisee, confirmerAction, openInformation } from "../noyau/dialogues.js?v=20261217-1";
+import { createZone, deleteZone, listCultures, listParcels, listZones, updateZone, zonesOfParcel } from "../services/agriculture.js?v=20261217-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
-const ROLES_PAGE = TOUS_LES_ROLES;
+const ROLES_PAGE = [ROLES.ADMIN];
 const session = exigerSession({ roles: ROLES_PAGE });
 
 const state = { parcels: [], zones: [], cultures: [], zoneEditee: null };

@@ -1,10 +1,10 @@
 // Page d'accueil publique : présentation, connexion et demande de compte (aucune donnée protégée).
 // Avec une session valide, redirection vers le tableau de bord.
-import { URL_TABLEAU_DE_BORD, lireMessageTransmis, sessionValide, setAuthSession, transmettreMessage } from "../noyau/session.js?v=20261113-1";
-import { appliquerPreferences } from "../noyau/gabarit.js?v=20261113-1";
-import { $, $$, activerAffichageMotsDePasse, notify } from "../noyau/dom.js?v=20261113-1";
-import { login, requestAccount } from "../services/authentification.js?v=20261113-1";
-import { etatService } from "../services/supervision.js?v=20261113-1";
+import { URL_TABLEAU_DE_BORD, lireMessageTransmis, sessionValide, setAuthSession, transmettreMessage } from "../noyau/session.js?v=20261217-1";
+import { appliquerPreferences } from "../noyau/gabarit.js?v=20261217-1";
+import { $, $$, activerAffichageMotsDePasse, notify } from "../noyau/dom.js?v=20261217-1";
+import { login, requestAccount } from "../services/authentification.js?v=20261217-1";
+import { etatService } from "../services/supervision.js?v=20261217-1";
 
 const landing = $("#accueil");
 const loginForm = $("#loginForm");

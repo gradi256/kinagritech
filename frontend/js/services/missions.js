@@ -1,7 +1,7 @@
 // Module 3 du backend : missions, robots, capteurs et résolution d'incident
 // (src/routes/missions.rs, robot.rs, capteurs.rs).
-import { apiRequest } from "../noyau/api.js?v=20261113-1";
-import { formatDate } from "../noyau/dates.js?v=20261113-1";
+import { apiRequest } from "../noyau/api.js?v=20261217-1";
+import { formatDate } from "../noyau/dates.js?v=20261217-1";
 
 export const listMissions = async () => {
   const missions = await apiRequest("/missions");

@@ -1,17 +1,18 @@
 // Page Mesures et recommandations : jauge par zone, recommandations (décision humaine), mesures reçues.
-import { TOUS_LES_ROLES, exigerSession } from "../noyau/session.js?v=20261113-1";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
-import { safe } from "../noyau/api.js?v=20261113-1";
-import { $, actionButton, activerRecherche, cell, el, emptyRow, formatIndex, notify, remplirSelect, statusBadge } from "../noyau/dom.js?v=20261113-1";
-import { askText } from "../noyau/dialogues.js?v=20261113-1";
-import { formatDateTime, parseServerDate } from "../noyau/dates.js?v=20261113-1";
-import { listZones, zoneLabel } from "../services/agriculture.js?v=20261113-1";
-import { listMeasurements } from "../services/mesures.js?v=20261113-1";
-import { decideRecommendation, listRecommendations, loadSeuils } from "../services/irrigation.js?v=20261113-1";
-import { DECISION_LABELS, ligneMesure } from "./tableaux-communs.js?v=20261113-1";
+import { ROLES, TOUS_LES_ROLES, exigerSession } from "../noyau/session.js?v=20261217-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261217-1";
+import { actualiserAuto } from "../noyau/actualisation.js?v=20261217-1";
+import { safe } from "../noyau/api.js?v=20261217-1";
+import { $, actionButton, activerRecherche, cell, el, emptyRow, formatIndex, notify, remplirSelect, statusBadge } from "../noyau/dom.js?v=20261217-1";
+import { askText } from "../noyau/dialogues.js?v=20261217-1";
+import { formatDateTime, parseServerDate } from "../noyau/dates.js?v=20261217-1";
+import { listZones, zoneLabel } from "../services/agriculture.js?v=20261217-1";
+import { listMeasurements } from "../services/mesures.js?v=20261217-1";
+import { decideRecommendation, listRecommendations, loadSeuils } from "../services/irrigation.js?v=20261217-1";
+import { DECISION_LABELS, ligneMesure } from "./tableaux-communs.js?v=20261217-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
-const session = exigerSession({ roles: TOUS_LES_ROLES });
+const session = exigerSession({ roles: [ROLES.GESTIONNAIRE] });
 
 const state = { measurements: [], recommendations: [], zones: [], seuils: {} };
 const findZoneById = id => state.zones.find(zone => zone.id === Number(id));
@@ -175,4 +176,5 @@ if (session) {
   activerRecherche();
   $("#gaugeZone").addEventListener("change", renderGauge);
   charger().catch(error => notify(`Synchronisation partielle : ${error.message}`));
+  actualiserAuto(charger);
 }

@@ -1,11 +1,12 @@
 // Page Robots : fiche technique et état opérationnel de chaque robot enregistré.
-import { TOUS_LES_ROLES, exigerSession } from "../noyau/session.js?v=20261113-1";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
-import { safe } from "../noyau/api.js?v=20261113-1";
-import { $, notify } from "../noyau/dom.js?v=20261113-1";
-import { formatDateTime } from "../noyau/dates.js?v=20261113-1";
-import { listRobots } from "../services/missions.js?v=20261113-1";
-import { initPilotage } from "./pilotage.js?v=20261113-1";
+import { TOUS_LES_ROLES, exigerSession } from "../noyau/session.js?v=20261217-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261217-1";
+import { actualiserAuto } from "../noyau/actualisation.js?v=20261217-1";
+import { safe } from "../noyau/api.js?v=20261217-1";
+import { $, notify } from "../noyau/dom.js?v=20261217-1";
+import { formatDateTime } from "../noyau/dates.js?v=20261217-1";
+import { listRobots } from "../services/missions.js?v=20261217-1";
+import { initPilotage } from "./pilotage.js?v=20261217-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
 const session = exigerSession({ roles: TOUS_LES_ROLES });
@@ -93,4 +94,5 @@ if (session) {
   construireGabarit(session);
   initPilotage();
   charger().catch(error => notify(`Synchronisation partielle : ${error.message}`));
+  actualiserAuto(charger);
 }

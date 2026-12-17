@@ -1,5 +1,5 @@
 // Module 2 du backend : parcelles, zones et cultures (src/routes/parcelles.rs, zones.rs, cultures.rs).
-import { apiRequest } from "../noyau/api.js?v=20261113-1";
+import { apiRequest } from "../noyau/api.js?v=20261217-1";
 
 export const listParcels = async () => {
   const parcelles = await apiRequest("/parcelles");

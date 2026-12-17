@@ -1,25 +1,26 @@
 // Gabarit commun des pages internes : barre latérale (menu filtré selon le rôle, pastille des demandes
 // de compte), barre haute (fil d'Ariane, utilisateur, rôle, Déconnexion confirmée) et pied de page.
 // Le menu n'est écrit qu'ici. Chaque page contient seulement <div id="gabarit"></div> et son <main>.
-import { $, $$, el, notify } from "./dom.js?v=20261113-1";
-import { ROLES, TOUS_LES_ROLES, deconnexion, getAuthToken, lireMessageTransmis } from "./session.js?v=20261113-1";
-import { confirmerAction } from "./dialogues.js?v=20261113-1";
-import { listAccountRequests } from "../services/authentification.js?v=20261113-1";
+import { $, $$, el, notify } from "./dom.js?v=20261217-1";
+import { ROLES, TOUS_LES_ROLES, deconnexion, getAuthToken, lireMessageTransmis } from "./session.js?v=20261217-1";
+import { confirmerAction } from "./dialogues.js?v=20261217-1";
+import { listAccountRequests } from "../services/authentification.js?v=20261217-1";
 
 // Entrées du menu, dans l'ordre d'affichage. `fichier` est relatif au dossier pages/.
 export const PAGES = [
+  // Espace administrateur = configuration ; espace gestionnaire = exploitation au quotidien.
   { page: "tableau-de-bord", titre: "Tableau de bord", roles: TOUS_LES_ROLES },
-  { page: "parcelles", titre: "Parcelles et cultures", roles: TOUS_LES_ROLES },
-  { page: "zones", titre: "Zones agricoles", roles: TOUS_LES_ROLES },
-  { page: "missions", titre: "Missions", roles: TOUS_LES_ROLES },
-  { page: "capteurs", titre: "Capteurs", roles: TOUS_LES_ROLES },
-  { page: "mesures", titre: "Mesures et recommandations", roles: TOUS_LES_ROLES },
-  { page: "interventions", titre: "Irrigation et interventions", roles: TOUS_LES_ROLES },
-  { page: "incidents", titre: "Incidents", roles: TOUS_LES_ROLES },
-  { page: "rapports", titre: "Rapports et statistiques", roles: TOUS_LES_ROLES },
-  { page: "etalonnage", titre: "Étalonnage et seuils", roles: TOUS_LES_ROLES },
-  { page: "robots", titre: "Robots", roles: TOUS_LES_ROLES },
   { page: "utilisateurs", titre: "Utilisateurs", roles: [ROLES.ADMIN], pastille: true },
+  { page: "parcelles", titre: "Parcelles et cultures", roles: [ROLES.ADMIN] },
+  { page: "zones", titre: "Zones agricoles", roles: [ROLES.ADMIN] },
+  { page: "capteurs", titre: "Capteurs", roles: [ROLES.ADMIN] },
+  { page: "etalonnage", titre: "Étalonnage et seuils", roles: [ROLES.ADMIN] },
+  { page: "missions", titre: "Missions", roles: [ROLES.GESTIONNAIRE] },
+  { page: "mesures", titre: "Mesures et recommandations", roles: [ROLES.GESTIONNAIRE] },
+  { page: "interventions", titre: "Irrigation et interventions", roles: [ROLES.GESTIONNAIRE] },
+  { page: "incidents", titre: "Incidents", roles: [ROLES.GESTIONNAIRE] },
+  { page: "robots", titre: "Robots et pilotage", roles: TOUS_LES_ROLES },
+  { page: "rapports", titre: "Rapports et statistiques", roles: TOUS_LES_ROLES },
   { separateur: true },
   { page: "parametres", titre: "Paramètres", roles: [ROLES.ADMIN] }
 ];
@@ -62,7 +63,7 @@ function barreLaterale(pageCourante, role) {
   });
   const pied = el("div", { className: "sidebar-footer" }, el("span", { className: "footer-line" }), el("strong", {}, "UCC"),
     el("small", {}, el("span", { className: "institution-name" }, "Université Catholique du Congo"), el("br"), "Interface frontend · 2026"));
-  return el("aside", { className: "sidebar", id: "sidebar" }, lienMarque, el("div", { className: "nav-caption" }, "MENU PRINCIPAL"), navigation, pied);
+  return el("aside", { className: "sidebar", id: "sidebar" }, lienMarque, el("div", { className: "nav-caption" }, role === ROLES.ADMIN ? "ESPACE ADMINISTRATEUR" : "ESPACE GESTIONNAIRE"), navigation, pied);
 }
 
 function barreHaute(titre, session) {
@@ -79,7 +80,7 @@ function barreHaute(titre, session) {
   });
   return el("header", { className: "topbar" },
     el("div", { className: "topbar-left" }, menuToggle,
-      el("div", {}, el("span", { className: "eyebrow" }, "ROBOAGRI-KIN / ESPACE DE GESTION"), el("div", { className: "breadcrumb", id: "breadcrumb" }, titre))),
+      el("div", {}, el("span", { className: "eyebrow" }, session.role === ROLES.ADMIN ? "ROBOAGRI-KIN / ADMINISTRATION" : "ROBOAGRI-KIN / EXPLOITATION"), el("div", { className: "breadcrumb", id: "breadcrumb" }, titre))),
     el("div", { className: "topbar-right" },
       el("div", { className: "current-user", id: "currentUserLabel" }, el("strong", { id: "currentUserName" }, nom), el("small", { id: "currentUserRole" }, session.role || "—")),
       logout,
@@ -124,8 +125,10 @@ export function construireGabarit(session) {
 }
 
 // Fin du chargement des données de la page (même message qu'auparavant), puis message transmis éventuel.
+let premierChargement = true;
 export function terminerChargement() {
-  if (!getAuthToken()) return;
+  if (!getAuthToken() || !premierChargement) return;   // les actualisations automatiques restent silencieuses
+  premierChargement = false;
   notify("Données synchronisées avec le serveur Axum.");
   if (messageEnAttente) { notify(messageEnAttente); messageEnAttente = null; }
 }

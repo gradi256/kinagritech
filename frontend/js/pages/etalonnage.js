@@ -1,14 +1,14 @@
 // Page Étalonnage et seuils : seuils réels par zone (modification par l'administrateur) et journal des seuils.
-import { ROLES, TOUS_LES_ROLES, exigerSession } from "../noyau/session.js?v=20261113-1";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
-import { safe } from "../noyau/api.js?v=20261113-1";
-import { $, actionButton, cell, emptyRow, formatIndex, notify } from "../noyau/dom.js?v=20261113-1";
-import { formatDateTime } from "../noyau/dates.js?v=20261113-1";
-import { listZones, zoneLabel } from "../services/agriculture.js?v=20261113-1";
-import { getSeuilHistory, loadSeuils, setSeuil } from "../services/irrigation.js?v=20261113-1";
+import { ROLES, TOUS_LES_ROLES, exigerSession } from "../noyau/session.js?v=20261217-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261217-1";
+import { safe } from "../noyau/api.js?v=20261217-1";
+import { $, actionButton, cell, emptyRow, formatIndex, notify } from "../noyau/dom.js?v=20261217-1";
+import { formatDateTime } from "../noyau/dates.js?v=20261217-1";
+import { listZones, zoneLabel } from "../services/agriculture.js?v=20261217-1";
+import { getSeuilHistory, loadSeuils, setSeuil } from "../services/irrigation.js?v=20261217-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
-const session = exigerSession({ roles: TOUS_LES_ROLES });
+const session = exigerSession({ roles: [ROLES.ADMIN] });
 
 const state = { zones: [], seuils: {} };
 const findZoneById = id => state.zones.find(zone => zone.id === Number(id));

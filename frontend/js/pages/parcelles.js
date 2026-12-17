@@ -1,14 +1,14 @@
 // Page Parcelles et cultures : référentiel des parcelles, création (avec ses zones), modification
 // (administrateur) et suppression.
-import { ROLES, TOUS_LES_ROLES, exigerSession, roleCourant } from "../noyau/session.js?v=20261113-1";
-import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261113-1";
-import { safe } from "../noyau/api.js?v=20261113-1";
-import { $, actionButton, activerRecherche, cell, emptyRow, notify } from "../noyau/dom.js?v=20261113-1";
-import { annulationSecurisee, confirmer, openInformation } from "../noyau/dialogues.js?v=20261113-1";
-import { createParcel, deleteParcel, listCultures, listParcels, listZones, updateParcel, zonesOfParcel } from "../services/agriculture.js?v=20261113-1";
+import { ROLES, TOUS_LES_ROLES, exigerSession, roleCourant } from "../noyau/session.js?v=20261217-1";
+import { construireGabarit, terminerChargement } from "../noyau/gabarit.js?v=20261217-1";
+import { safe } from "../noyau/api.js?v=20261217-1";
+import { $, actionButton, activerRecherche, cell, emptyRow, notify } from "../noyau/dom.js?v=20261217-1";
+import { annulationSecurisee, confirmer, openInformation } from "../noyau/dialogues.js?v=20261217-1";
+import { createParcel, deleteParcel, listCultures, listParcels, listZones, updateParcel, zonesOfParcel } from "../services/agriculture.js?v=20261217-1";
 
 // Garde d'accès avant tout rendu ; le démarrage est en fin de module.
-const ROLES_PAGE = TOUS_LES_ROLES;
+const ROLES_PAGE = [ROLES.ADMIN];
 const session = exigerSession({ roles: ROLES_PAGE });
 
 const state = { parcels: [], zones: [], cultures: [], parcelleEditee: null };
